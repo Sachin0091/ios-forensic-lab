@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, star with context %}
+{% block title %}{{ p.original_name or p.filename }}{% endblock %}
+{% block body %}
+{% call header(p.original_name or p.filename, p.media ~ ' · ' ~ p.ts, case.meta.name) %}
+{% if prev %}<a class="btn sm" href="{{ url_for('case_photo', cid=case.id, pid=prev.id) }}">← Newer</a>{% endif %}
+{% if nxt %}<a class="btn sm" href="{{ url_for('case_photo', cid=case.id, pid=nxt.id) }}">Older →</a>{% endif %}
+<a class="btn sm" href="{{ url_for('case_photos', cid=case.id) }}">Gallery</a>{% endcall %}
+<div class="grid g2">
+  <div class="card">
+    {% set ext = p.filename.rsplit('.', 1)[-1]|lower %}
+    {% if p.file_id and ext in ['mov', 'mp4'] %}<video class="photo-big" controls preload="metadata" src="{{ url_for('photo_original', cid=case.id, pid=p.id) }}"></video>
+    {% elif p.file_id and ext in ['jpg', 'jpeg', 'png', 'gif', 'webp'] %}<img class="photo-big" src="{{ url_for('photo_original', cid=case.id, pid=p.id) }}" alt="">
+    {% elif p.thumb_id %}<img class="photo-big" src="{{ url_for('photo_thumb', cid=case.id, pid=p.id) }}" alt=""><p class="muted small">Preview thumbnail{% if ext == 'heic' %} (HEIC originals don't display in most browsers - download to view){% endif %}.</p>
+    {% else %}<p class="muted">No image data in the backup.</p>{% endif %}
+    <div class="row" style="margin-top:10px">{{ star(case, 'photo', p.id, (p.original_name or p.filename) ~ ' (' ~ p.media ~ ')', p.ts, url_for('case_photo', cid=case.id, pid=p.id)) }}
+      {% if p.file_id %}<a class="btn sm" href="{{ url_for('photo_original', cid=case.id, pid=p.id, download=1) }}">Download original</a>{% else %}<span class="muted small">Original not in backup (stored in iCloud only).</span>{% endif %}
+      {% if p.day %}<a class="btn sm" href="{{ url_for('case_day', cid=case.id, day=p.day) }}">That day</a>{% endif %}</div>
+  </div>
+  <div class="card">
+    <h2>Metadata</h2>
+    <table class="kv">
+      {% for k, v in [('Captured', p.ts), ('Added to library', p.added), ('Modified', p.modified), ('Type', p.media ~ ' · ' ~ p.uti),
+                      ('File', p.directory ~ '/' ~ p.filename), ('Original name', p.original_name), ('Source', p.source),
+                      ('Size', (p.size|mb) if p.size else ''), ('Dimensions', (p.width ~ ' × ' ~ p.height) if p.width else ''),
+                      ('Duration', (p.duration|dur) if p.duration else ''), ('Views / shares', (p.views or 0) ~ ' / ' ~ (p.shares or 0)),
+                      ('Favourite', 'yes' if p.favorite else ''), ('Hidden', 'yes' if p.hidden else ''),
+                      ('Recently Deleted', ('yes, ' ~ p.trashed_at) if p.trashed else ''), ('UUID', p.uuid)] if v %}
+      <tr><td>{{ k }}</td><td class="wrap">{{ v }}</td></tr>{% endfor %}
+      {% if p.lat is not none %}<tr><td>GPS</td><td class="mono">{{ '%.6f'|format(p.lat) }}, {{ '%.6f'|format(p.lon) }}</td></tr>{% endif %}
+    </table>
+    {% if near %}<h3>Taken nearby (± 200 m)</h3>
+    <div class="gallery">{% for n in near %}<div class="ph"><a href="{{ url_for('case_photo', cid=case.id, pid=n.id) }}">{% if n.thumb_id %}<img loading="lazy" src="{{ url_for('photo_thumb', cid=case.id, pid=n.id) }}" alt="">{% else %}<div class="noimg">—</div>{% endif %}</a><div class="cap">{{ n.ts[:16] }}</div></div>{% endfor %}</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

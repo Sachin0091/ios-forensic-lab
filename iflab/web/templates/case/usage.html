@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, chart %}
+{% block title %}App usage & data{% endblock %}
+{% block body %}
+{% call header("App usage & data", "Measured time in apps, apps used per day, and data consumed per app.", case.meta.name) %}{% endcall %}
+<div class="alert info small">iOS backups don't contain Screen Time. Exact open/close times exist only for apps that log their own sessions (e.g. Facebook, Instagram). For all other apps, “days active” is derived from files written, messages/calls and network use.</div>
+<div class="card">
+  <h2>Measured sessions</h2>
+  <div class="table-wrap"><table>
+    <tr><th>App</th><th class="num">Opens</th><th class="num">Total hours</th><th class="num">Days</th><th class="num">Avg min / day</th><th class="num">Avg session</th><th>Range</th></tr>
+    {% for s in sess %}<tr><td><a href="{{ url_for('case_app', cid=case.id, app_id=s.app) }}">{{ s.app }}</a></td><td class="num">{{ s.opens }}</td><td class="num">{{ s.hours|num(1) }}</td><td class="num">{{ s.days }}</td><td class="num">{{ (s.hours*60/s.days)|num }}</td><td class="num">{{ (s.hours*3600/s.opens)|dur }}</td><td class="small nowrap">{{ s.first }} → {{ s.last }}</td></tr>{% else %}<tr><td colspan="7" class="muted">No app on this phone logs measurable sessions.</td></tr>{% endfor %}
+  </table></div>
+</div>
+<div class="grid g2">
+  {% for app, c in charts %}<div class="card"><h2>{{ app }} · minutes per day</h2>{{ chart(c, 160) }}</div>{% endfor %}
+  <div class="card"><h2>Mobile data per app (MB)</h2>{{ chart(data_chart) }}</div>
+</div>
+<div class="grid g2">
+  <div class="card">
+    <h2>Apps by number of active days</h2>
+    <div class="table-wrap"><table><tr><th>App</th><th class="num">Days active</th><th class="num">Files</th><th class="num">Msgs/calls</th><th class="num">Net MB</th></tr>
+    {% for a in top_apps %}<tr><td><a href="{{ url_for('case_app', cid=case.id, app_id=a.app) }}">{{ a.app }}</a></td><td class="num">{{ a.days }}</td><td class="num">{{ a.files }}</td><td class="num">{{ a.inter }}</td><td class="num">{{ a.net|num }}</td></tr>{% endfor %}</table></div>
+  </div>
+  <div class="card">
+    <h2>Data usage per app</h2>
+    <div class="table-wrap"><table><tr><th>App / process</th><th class="num">Mobile MB</th><th class="num">Wi-Fi MB</th><th>Last</th></tr>
+    {% for d in data %}<tr><td>{{ d.app }}</td><td class="num">{{ d.wwan_mb|num }}</td><td class="num">{{ d.wifi_mb|num }}</td><td class="small nowrap">{{ d.last[:10] }}</td></tr>{% endfor %}</table></div>
+    <p class="muted small">iOS counts Wi-Fi only for some processes; mobile (cellular) data is reliable.</p>
+  </div>
+</div>
+{% endblock %}

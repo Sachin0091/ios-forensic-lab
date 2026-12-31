@@ -1,0 +1,4 @@
+flask>=3.0
+mvt>=2.5
+pymobiledevice3>=4.0
+cryptography>=42

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, empty %}
+{% block title %}Deletion log{% endblock %}
+{% block body %}
+{% call header("Deletion log", "Every deleted case is recorded here, outside the case folders, because a case's own custody log is deleted with it. Entries are hash-chained like the custody log.") %}{% endcall %}
+<div class="card">
+  <div class="card-head"><h2>Deleted cases</h2><span class="spacer"></span>
+    <span class="badge {{ 'sev-good' if chain_ok else 'sev-critical' }}">{{ 'hash chain intact' if chain_ok else 'log altered at entry ' ~ (bad + 1) }}</span></div>
+  {% if rows %}
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Time</th><th scope="col">Case</th><th scope="col">Status</th><th scope="col">Examiner</th><th scope="col">Detail</th><th scope="col">Final custody head</th></tr></thead>
+    <tbody>{% for r in rows %}
+    <tr><td class="nowrap small mono">{{ r.time }}</td><td><b>{{ r.case_name }}</b><div class="muted small mono">{{ r.case_id }}</div></td>
+      <td><span class="badge {{ 'sev-critical' if r.status == 'FAILED' else ('sev-good' if r.status == 'deleted' else '') }}">{{ r.status }}</span></td>
+      <td>{{ r.examiner }}</td><td class="small">{{ r.detail }}{% if r.custody_entries %}<div class="muted">{{ r.custody_entries }} custody entries</div>{% endif %}</td>
+      <td class="mono small wrap">{{ r.custody_head }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ empty("No cases have been deleted") }}{% endif %}
+</div>
+{% endblock %}

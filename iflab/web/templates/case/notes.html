@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, star with context %}
+{% block title %}Notes & calendar{% endblock %}
+{% block body %}
+{% call header("Notes, calendar & voicemail", "Apple Notes (text extracted from the note store), calendar events and voicemail records.", case.meta.name) %}
+{% for t in ['notes', 'calendar', 'voicemail'] %}<a class="btn sm" href="{{ url_for('case_export', cid=case.id, table=t) }}">Export {{ t }} (CSV)</a>{% endfor %}{% endcall %}
+<div class="row" style="margin-bottom:12px">{% for k, l in [('notes', 'Notes (' ~ notes|length ~ ')'), ('calendar', 'Calendar (' ~ cal|length ~ ')'), ('voicemail', 'Voicemail (' ~ vm|length ~ ')')] %}
+  <a class="btn sm {{ 'primary' if tab == k }}" href="?tab={{ k }}">{{ l }}</a>{% endfor %}</div>
+{% if tab == 'notes' %}
+<div class="grid g2">
+  <div class="card"><div class="table-wrap" style="max-height:640px"><table><tr><th>Modified</th><th>Title</th><th>Folder</th></tr>
+  {% for n in notes %}<tr class="{{ 'sel' if note and note.id == n.id }}"><td class="small nowrap">{{ n.modified }}</td><td><a href="?tab=notes&note={{ n.id }}">{{ n.title or '(untitled)' }}</a>{% if n.locked %} <span class="badge">locked</span>{% endif %}{% if n.deleted %} <span class="badge sev-warning">deleted</span>{% endif %}</td><td class="small">{{ n.folder }}</td></tr>
+  {% else %}<tr><td colspan="3" class="muted">No notes in the backup.</td></tr>{% endfor %}</table></div></div>
+  <div class="card">{% if note %}
+    <div class="row"><h2 style="margin:0">{{ note.title or '(untitled)' }}</h2><span class="spacer"></span>{{ star(case, 'note', note.id, 'Note: ' ~ (note.title or ''), note.ts, url_for('case_notes', cid=case.id, note=note.id)) }}</div>
+    <p class="muted small">Created {{ note.ts }} · modified {{ note.modified }} · folder {{ note.folder or '—' }}</p>
+    {% if note.locked %}<p class="muted">This note is password-locked; its text is encrypted.</p>{% endif %}
+    <div style="white-space:pre-wrap">{{ note.body }}</div>
+  {% else %}<p class="muted">Select a note.</p>{% endif %}</div>
+</div>
+{% elif tab == 'calendar' %}
+<div class="card"><div class="table-wrap"><table><tr><th>Start</th><th>End</th><th>Title</th><th>Location</th><th>Calendar</th><th>Created</th></tr>
+{% for e in cal %}<tr><td class="small nowrap">{{ e.ts }}{{ ' (all day)' if e.all_day }}</td><td class="small nowrap">{{ e.end }}</td><td>{{ e.title }}</td><td class="small">{{ e.location }}</td><td class="small">{{ e.calendar }}</td><td class="small nowrap">{{ e.created }}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">No calendar events.</td></tr>{% endfor %}</table></div></div>
+{% else %}
+<div class="card"><table><tr><th>Time</th><th>From</th><th>Callback</th><th class="num">Seconds</th><th>Trashed</th></tr>
+{% for v in vm %}<tr><td>{{ v.ts }}</td><td>{{ v.sender }}</td><td>{{ v.callback }}</td><td class="num">{{ v.duration }}</td><td>{{ v.trashed }}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">No voicemail records.</td></tr>{% endfor %}</table></div>
+{% endif %}
+{% endblock %}

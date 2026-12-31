@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, csrf, pager, star, empty with context %}
+{% block title %}All artifacts{% endblock %}
+{% block body %}
+{% call header("All artifacts", found ~ " kinds of evidence with " ~ '{:,}'.format(total) ~ " records. Every record links to the file it came from.") %}
+<form method="post" action="{{ url_for('case_export_all', cid=case.id) }}">{{ csrf() }}<button class="btn">Export everything</button></form>
+{% endcall %}
+{% if errors %}<div class="alert warn">{{ errors|length }} could not be read: {% for e in errors %}{{ e.name }} ({{ e.note }}){{ '; ' if not loop.last }}{% endfor %}</div>{% endif %}
+<div class="art-tools"><label for="art-q" class="visually-hidden">Find an artifact</label>
+  <span class="filter-wrap"><input type="search" id="art-q" placeholder="Find an artifact…" aria-keyshortcuts="/" data-filter-cards=".art" data-filter-status="#art-n"><kbd aria-hidden="true">/</kbd></span>
+  <span id="art-n" class="muted small" aria-live="polite"></span></div>
+{% for cat, rows in groups %}
+<section class="art-group" aria-labelledby="g{{ loop.index }}"><h2 id="g{{ loop.index }}">{{ cat }}</h2>
+  <ul class="art-list">{% for a in rows %}
+    <li class="art"><a href="{{ url_for('case_artifact', cid=case.id, key=a.key) }}"><b>{{ a.name }}</b><span class="num">{{ '{:,}'.format(a.rows) }}</span>
+      <small>{% if a.last %}{{ a.first[:10] }}{{ ' to ' ~ a.last[:10] if a.last[:10] != a.first[:10] }}{% else %}{{ a.about }}{% endif %}</small></a></li>{% endfor %}</ul></section>
+{% endfor %}
+<details class="card"><summary><h2 style="display:inline">Looked for, no records ({{ absent|length }})</h2></summary>
+  <p class="muted small">No file means this source doesn't contain that data. No records means the file is there and empty. Neither shows that something never happened.</p>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Artifact</th><th scope="col">Result</th><th scope="col">About</th></tr></thead><tbody>
+  {% for a in absent|sort(attribute='name') %}<tr><td class="nowrap">{{ a.name }}</td><td class="nowrap">{{ 'No records' if a.status == 'empty' else 'No file' }}</td><td class="small muted">{{ a.about }}</td></tr>{% endfor %}</tbody></table></div>
+</details>
+{% endblock %}

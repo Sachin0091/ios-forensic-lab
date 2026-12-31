@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, csrf %}
+{% block title %}Evidence & custody{% endblock %}
+{% block body %}
+{% call header("Evidence & chain of custody", "SHA-256 of every acquired file, integrity verification, and tamper-evident custody and audit logs.", case.meta.name) %}{% endcall %}
+<div class="tiles">
+  <div class="tile"><div class="v">{{ '{:,}'.format(ev.files) if ev.files else '—' }}</div><div class="l">original files, SHA-256{{ ', ' ~ ev.bytes|mb if ev.bytes }}</div></div>
+  <div class="tile"><div class="v">{{ '{:,}'.format(ev.working_copy.files) if ev.working_copy else '—' }}</div><div class="l">working copy files, SHA-256 and MD5</div></div>
+  <div class="tile"><div class="v">{{ '{:,}'.format(ev.results.files) if ev.results else '—' }}</div><div class="l">results and logs, SHA-256</div></div>
+  <div class="tile"><div class="v">{% if verify %}{{ 'Match' if verify.ok else 'Mismatch' }}{% else %}—{% endif %}</div><div class="l">last verification{{ ' · ' ~ verify.verified_at[:16] if verify }}</div></div>
+  <div class="tile"><div class="v">{{ custody_log|length }}</div><div class="l">custody entries · {{ 'chain intact' if custody_ok[0] else 'CHAIN BROKEN' }}</div></div>
+</div>
+<div class="grid g2">
+  <div class="card">
+    <h2>Hashes</h2>
+    {% if ev.files %}
+    <table class="kv">
+      <tr><td>Source</td><td class="mono small wrap">{{ ev.source }}</td></tr>
+      <tr><td>Hashed</td><td>{{ ev.hashed_at }} ({{ ev.seconds }} s)</td></tr>
+      <tr><td>Hash list SHA-256</td><td class="mono small wrap">{{ ev.hashes_csv_sha256 }}</td></tr>
+      <tr><td>Manifest.db SHA-256</td><td class="mono small wrap">{{ ev.manifest_db_sha256 or '—' }}</td></tr>
+    </table>
+    {% if ev.working_copy %}<table class="kv">
+      <tr><td>Working copy list</td><td class="mono small wrap">{{ ev.working_copy.csv_sha256 }}</td></tr>
+      <tr><td>Checksums made by the phone</td><td>{% set n = ev.working_copy.phone_match + ev.working_copy.phone_differs %}{% if n %}<span class="dot {{ 'good' if not ev.working_copy.phone_differs else 'warn' }}" aria-hidden="true"></span>{{ '{:,}'.format(ev.working_copy.phone_match) }} of {{ '{:,}'.format(n) }} match{% else %}none stored{% endif %}</td></tr>
+      {% if ev.results %}<tr><td>Results list</td><td class="mono small wrap">{{ ev.results.csv_sha256 }}</td></tr>{% endif %}</table>
+    <p class="muted small">iOS stores its own checksum for some files. A match shows the file was copied and decrypted without damage.</p>{% endif %}
+    <p class="muted small">Write the hash-list SHA-256 in your notes. Anyone can later re-hash the backup and prove it is unchanged.</p>
+    {% else %}<p class="muted">The evidence has not been hashed yet.</p>{% endif %}
+    <div class="row">
+      <form method="post" action="{{ url_for('case_evidence_hash', cid=case.id) }}">{{ csrf() }}<button class="btn {{ '' if ev else 'primary' }}">{{ 'Re-hash' if ev else 'Hash evidence now' }}</button></form>
+      <form method="post" action="{{ url_for('case_evidence_verify', cid=case.id) }}">{{ csrf() }}<button class="btn primary" {{ 'disabled' if not ev }}>Verify integrity</button></form>
+      {% if ev %}<a class="btn sm" href="{{ url_for('case_evidence_file', cid=case.id, name='hashes.csv') }}">hashes.csv</a>{% endif %}
+      {% if ev.working_copy %}<a class="btn sm" href="{{ url_for('case_evidence_file', cid=case.id, name='working-copy.csv') }}">working-copy.csv</a>{% endif %}
+      {% if ev.results %}<a class="btn sm" href="{{ url_for('case_evidence_file', cid=case.id, name='results.csv') }}">results.csv</a>{% endif %}
+    </div>
+    {% if verify and not verify.ok %}
+    <div class="alert err small" style="margin-top:10px">Changed: {{ verify.changed|length }} · missing: {{ verify.missing|length }} · added: {{ verify.added|length }} · hash list {{ 'intact' if verify.hash_list_intact else 'MODIFIED' }}{% for k, label in [('working_copy', 'Working copy'), ('results', 'Results')] if verify[k] %} · {{ label }}: {{ verify[k].changed|length }} changed, {{ verify[k].missing|length }} missing{% endfor %}
+      {% for p in (verify.changed + verify.missing + verify.added)[:20] %}<div class="mono">{{ p }}</div>{% endfor %}</div>
+    {% endif %}
+  </div>
+  <div class="card">
+    <h2>Add a custody entry</h2>
+    <p class="muted small">Record hand-overs, storage, transport or any examiner action. Entries can't be edited later; each carries the hash of the previous one.</p>
+    <form method="post" action="{{ url_for('case_custody_note', cid=case.id) }}">{{ csrf() }}
+      <select name="action">{% for a in ['note', 'transferred', 'received', 'stored', 'copied', 'examined', 'returned'] %}<option>{{ a }}</option>{% endfor %}</select>
+      <textarea name="note" rows="3" style="width:100%;margin-top:6px" placeholder="e.g. Evidence copied to encrypted drive #12 and handed to …" required></textarea>
+      <button class="btn" style="margin-top:6px">Add entry</button></form>
+  </div>
+</div>
+<div class="card">
+  <div class="row"><h2 style="margin:0">Chain of custody</h2><span class="spacer"></span>
+    <span class="badge {{ 'sev-good' if custody_ok[0] else 'sev-critical' }}">{{ 'hash chain intact' if custody_ok[0] else 'altered at entry ' ~ (custody_ok[1] + 1) }}</span>
+    <a class="btn sm" href="{{ url_for('case_evidence_file', cid=case.id, name='custody.jsonl') }}">Download custody.jsonl</a></div>
+  <div class="table-wrap"><table><tr><th>Time</th><th>Action</th><th>Examiner</th><th>Host</th><th>Detail</th></tr>
+  {% for e in custody_log %}<tr><td class="nowrap small">{{ e.time }}</td><td><b>{{ e.action }}</b></td><td>{{ e.examiner }}</td><td class="small">{{ e.host }}</td><td class="small wrap">{{ e.detail }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No entries yet (cases created before this version start their log now).</td></tr>{% endfor %}</table></div>
+</div>
+<div class="card">
+  <div class="row"><h2 style="margin:0">Audit log (GUI actions, newest first)</h2><span class="spacer"></span>
+    <span class="badge {{ 'sev-good' if audit_ok[0] else 'sev-critical' }}">{{ 'hash chain intact' if audit_ok[0] else 'altered' }}</span>
+    <a class="btn sm" href="{{ url_for('case_evidence_file', cid=case.id, name='audit.jsonl') }}">Download audit.jsonl</a></div>
+  <div class="table-wrap" style="max-height:420px"><table><tr><th>Time</th><th>Action</th><th>Path</th><th>Status</th></tr>
+  {% for a in audit %}<tr><td class="nowrap small">{{ a.time }}</td><td class="small">{{ a.action }}</td><td class="mono small wrap">{{ a.detail }}</td><td class="small">{{ a.status }}</td></tr>{% endfor %}</table></div>
+</div>
+{% endblock %}

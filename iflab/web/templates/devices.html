@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "macros.html" import header %}
+{% block title %}Devices{% endblock %}
+{% block body %}
+{% call header("Connected devices", "Live view - refreshes every 3 seconds.") %}{% endcall %}
+<div class="alert info" id="device-status">Looking for devices…</div>
+<div class="card">
+  <h2>Checklist</h2>
+  <ol class="small">
+    <li>Connect the iPhone/iPad with a <b>data</b> USB cable (not a charge-only cable).</li>
+    <li><b>Unlock</b> the phone and keep the screen on.</li>
+    <li>When the phone asks <i>“Trust This Computer?”</i> tap <b>Trust</b> and enter the passcode (or click <b>Pair</b> below).</li>
+    <li>Click <b>Start acquisition</b>. If backup encryption is off, the tool turns it on (iOS asks for the passcode again).</li>
+  </ol>
+</div>
+<div id="device-list"></div>
+{% endblock %}

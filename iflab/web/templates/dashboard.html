@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, csrf, empty %}
+{% block title %}Cases{% endblock %}
+{% block body %}
+{% if missing %}
+<div class="alert err" role="alert">Required tools missing: <b>{{ missing|join(', ') }}</b>. See <a href="{{ url_for('system') }}">System check</a> for install commands.</div>
+{% endif %}
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="stage" data-scene="device"></div>
+  <div class="hero-text">
+    <h1 id="hero-title">Connect an iPhone or iPad</h1>
+    <p class="sub" id="hero-sub">Plug it in with a USB cable, unlock it and tap <b>Trust</b>.</p>
+    <dl class="facts" id="hero-facts" hidden></dl>
+    <div class="row">
+      <a class="btn primary lg" id="hero-start" href="{{ url_for('acquire') }}">New acquisition</a>
+      <a class="btn lg" href="{{ url_for('import_page') }}">Import a backup</a>
+    </div>
+  </div>
+</section>
+
+<div class="card">
+  <div class="card-head"><h2 id="cases-heading">Cases</h2><span class="spacer"></span>
+    {% if rows %}<label for="case-filter" class="visually-hidden">Filter cases</label>
+    <span class="filter-wrap"><input type="search" id="case-filter" placeholder="Filter cases…" data-filter="#case-table" data-filter-status="#case-filter-status" aria-keyshortcuts="/"><kbd aria-hidden="true">/</kbd></span>
+    <span id="case-filter-status" class="muted small" aria-live="polite"></span>{% endif %}</div>
+  {% if rows %}
+  <div class="table-wrap"><table id="case-table" aria-labelledby="cases-heading">
+    <thead><tr><th scope="col">Case</th><th scope="col" class="hide-md">Device</th><th scope="col">Acquired</th><th scope="col">Status</th><th scope="col" class="right"><span class="visually-hidden">Actions</span></th></tr></thead>
+    <tbody>
+    {% for r in rows %}{% set c = r.case %}
+    <tr>
+      <td class="cell-case"><a class="case-row-name" href="{{ url_for('case_overview', cid=c.id) }}">{{ c.meta.name }}</a>
+          {% if c.meta.examiner %}<div class="muted small">Examiner: {{ c.meta.examiner }}</div>{% endif %}
+          <div class="muted small show-md">{{ c.meta.device_name or '' }}{{ (' · iOS ' ~ c.meta.ios) if c.meta.ios }}</div></td>
+      <td class="hide-md">{{ c.meta.device_name or '—' }}<div class="muted small">{{ ('iOS ' ~ c.meta.ios) if c.meta.ios }}{{ (' · ' ~ c.meta.product_type) if c.meta.product_type }}</div></td>
+      <td class="nowrap mono small">{{ c.meta.created[:16] }}<div class="muted small">{{ 'USB acquisition' if c.meta.source == 'device' else 'Imported backup' }}</div></td>
+      <td>{% if r.running %}<span class="badge st-running">job running</span>
+          {% elif c.analyzed %}<span class="badge st-done">analyzed</span>
+          {% else %}<span class="badge st-pending">not analyzed</span>{% endif %}
+          {% if r.sev.critical %}<span class="badge sev-critical">{{ r.sev.critical }} critical</span>{% endif %}
+          {% if r.sev.warning %}<span class="badge sev-warning">{{ r.sev.warning }} warning</span>{% endif %}
+          {% if c.meta.stats %}<div class="muted small">{{ '{:,}'.format(c.meta.stats.events or 0) }} events</div>{% endif %}</td>
+      <td class="right nowrap actions">
+        <a class="btn sm" href="{{ url_for('case_manage', cid=c.id) }}" aria-label="Manage {{ c.meta.name }}">Manage</a>
+        <form method="post" action="{{ url_for('case_delete', cid=c.id) }}"
+              data-confirm="Permanently delete the case “{{ c.meta.name }}” and everything in its folder: the acquired backup (original evidence), decrypted copy, results, reports and custody log. The deletion is recorded in the deletion log. Backups imported from other folders are not touched. This cannot be undone."
+              data-confirm-title="Delete case?" data-confirm-word="{{ c.id }}" data-confirm-button="Delete case">{{ csrf() }}
+          <input type="hidden" name="confirm" value="">
+          <button class="btn sm danger ghost-danger" aria-label="Delete case {{ c.meta.name }}" {% if r.running %}aria-disabled="true" title="A job is running for this case"{% endif %}>Delete</button></form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  {{ empty("No cases yet", "Your first acquisition or imported backup will appear here.") }}
+  {% endif %}
+  <p class="muted small" style="margin:12px 0 0">Case data folder: <code>{{ data_dir }}</code>{% if n_deleted %} · <a href="{{ url_for('deletions') }}">{{ n_deleted }} deleted case{{ 's' if n_deleted != 1 }} in the deletion log</a>{% endif %}</p>
+</div>
+
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ asset('scenes.js') }}"></script>{% endblock %}

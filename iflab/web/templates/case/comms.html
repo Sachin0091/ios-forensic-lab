@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, chart, pager %}
+{% block title %}Calls & messages{% endblock %}
+{% block body %}
+{% call header("Calls & messages", "Call history, SMS/iMessage conversations and messaging activity in every app.", case.meta.name) %}{% endcall %}
+<div class="tabs">
+  <a href="?tab=calls" class="{{ 'active' if tab == 'calls' }}">Calls</a>
+  <a href="?tab=messages" class="{{ 'active' if tab == 'messages' }}">SMS / iMessage</a>
+  <a href="?tab=apps" class="{{ 'active' if tab == 'apps' }}">Messaging apps</a>
+</div>
+
+{% if tab == 'calls' %}
+<div class="tiles">
+  <div class="tile"><div class="v">{{ '{:,}'.format(summary.n) }}</div><div class="l">calls</div></div>
+  <div class="tile"><div class="v">{{ summary.h|num(1) }} h</div><div class="l">talk time</div></div>
+  <div class="tile"><div class="v">{{ summary.missed or 0 }}</div><div class="l">0-second (missed / unanswered)</div></div>
+  <div class="tile"><div class="v small">{{ summary.a }} → {{ summary.b }}</div><div class="l">range</div></div>
+</div>
+<div class="grid g2">
+  <div class="card"><h2>Calls per month</h2>{{ chart(month_chart, 170) }}</div>
+  <div class="card"><h2>Most frequent numbers</h2><table><tr><th>Number</th><th class="num">Calls</th><th class="num">Minutes</th></tr>
+    {% for t in top %}<tr><td class="mono"><a href="?tab=calls&q={{ t.number|urlencode }}">{{ t.number or '(hidden)' }}</a></td><td class="num">{{ t.n }}</td><td class="num">{{ t.m|num }}</td></tr>{% endfor %}</table></div>
+</div>
+<div class="card">
+  <form class="filters"><input type="hidden" name="tab" value="calls"><input type="search" name="q" placeholder="Number" value="{{ q }}"><button class="btn sm primary">Search</button></form>
+  <div class="table-wrap"><table><tr><th>Time</th><th>Number</th><th class="num">Duration</th><th>Service</th><th>Location</th></tr>
+  {% for c in rows %}<tr><td class="mono nowrap"><a href="{{ url_for('case_day', cid=case.id, day=c.day) }}">{{ c.ts }}</a></td><td class="mono">{{ c.number }}</td><td class="num">{{ c.duration|dur }}</td><td class="small">{{ c.provider }}</td><td class="small">{{ c.location }}</td></tr>{% endfor %}</table></div>
+  {{ pager(pg) }}
+</div>
+
+{% elif tab == 'messages' %}
+<div class="grid" style="grid-template-columns: minmax(260px, 340px) 1fr">
+  <div class="card" style="max-height:75vh;overflow-y:auto">
+    <h2>Conversations ({{ chats|length }})</h2>
+    <table>{% for c in chats %}<tr><td><a href="?tab=messages&chat={{ c.chat|urlencode }}"><b>{{ c.chat }}</b></a><div class="muted small">{{ c.n }} msgs · {{ c.sent or 0 }} sent · {{ c.svc }} · {{ (c.last or '')[:10] }}</div></td></tr>{% endfor %}</table>
+  </div>
+  <div class="card">
+    {% if chat is defined %}
+    <h2>{{ chat }}</h2>
+    <div class="chat">{% for m in msgs %}<div class="msg {{ 'me' if m.from_me }}">{{ m.text or '(no text / attachment)' }}<span class="ts">{{ m.ts }} · {{ m.service }}{{ ' · attachment' if m.attachments }}</span></div>{% endfor %}</div>
+    {% else %}<p class="muted">Select a conversation.</p>{% endif %}
+  </div>
+</div>
+
+{% else %}
+<div class="card">
+  <h2>Messaging &amp; calling activity per app</h2>
+  <p class="muted small">From iOS's interaction log (records sent/received messages, calls and mail per app, without content).</p>
+  <div class="table-wrap"><table><tr><th>App</th><th class="num">Total</th><th class="num">Outgoing</th><th class="num">Incoming</th><th>Range</th></tr>
+  {% for a in by_app %}<tr><td><a href="{{ url_for('case_app', cid=case.id, app_id=a.app) }}">{{ a.app }}</a></td><td class="num">{{ a.n }}</td><td class="num">{{ a.out }}</td><td class="num">{{ a.inc }}</td><td class="small nowrap">{{ a.a }} → {{ a.b }}</td></tr>{% endfor %}</table></div>
+</div>
+<div class="card">
+  <h2>Where each app keeps its messages</h2>
+  <div class="table-wrap"><table><tr><th>App</th><th>Status</th><th class="num">Files</th><th class="num">MB</th><th>Notes</th></tr>
+  {% for s in stores %}<tr><td><b>{{ s.app }}</b></td><td><span class="badge {{ 'sev-good' if s.status == 'readable' else ('sev-warning' if s.status in ('encrypted', 'metadata only') else 'st-pending') }}">{{ s.status }}</span></td><td class="num">{{ s.files }}</td><td class="num">{{ s.mb }}</td><td class="small">{{ s.note }}</td></tr>{% endfor %}</table></div>
+</div>
+{% endif %}
+{% endblock %}

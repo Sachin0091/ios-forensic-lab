@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, chart %}
+{% block title %}{{ name }}{% endblock %}
+{% block body %}
+{% call header(name, bundle, case.meta.name ~ ' › Installed apps') %}
+<a class="btn" href="{{ url_for('case_timeline', cid=case.id, app=name) }}">Events for this app</a>
+<a class="btn" href="{{ url_for('case_files', cid=case.id, app=bundle) }}">Files</a>
+{% endcall %}
+<div class="tiles">
+  <div class="tile"><div class="v small">{{ a.first_seen if a else '—' }}</div><div class="l">first data on this phone</div></div>
+  <div class="tile"><div class="v small">{{ a.last_seen if a else '—' }}</div><div class="l">last activity</div></div>
+  <div class="tile"><div class="v">{{ daily|length }}</div><div class="l">days with activity</div></div>
+  <div class="tile"><div class="v">{{ sess.n }}</div><div class="l">measured opens</div></div>
+  <div class="tile"><div class="v">{{ ((sess.m or 0)/60)|num(1) }} h</div><div class="l">measured time in app</div></div>
+  <div class="tile"><div class="v">{{ data.wwan_mb|num if data else '—' }}</div><div class="l">MB mobile data</div></div>
+</div>
+<div class="grid g2">
+  <div class="card"><h2>Daily activity · last 60 active days</h2><p class="muted small">Files written + messages/calls + opens.</p>{{ chart(act_chart) }}</div>
+  {% if min_chart %}<div class="card"><h2>Minutes in app per day</h2>{{ chart(min_chart) }}</div>{% endif %}
+  {% if hour_chart %}<div class="card"><h2>Opens by hour of day</h2>{{ chart(hour_chart, 160) }}</div>{% endif %}
+  <div class="card">
+    <h2>Details</h2>
+    <table class="kv">
+      {% if a %}
+      <tr><td>Version</td><td>{{ a.version }}</td></tr><tr><td>Developer</td><td>{{ a.developer }}</td></tr>
+      <tr><td>Category</td><td>{{ a.genre }}</td></tr><tr><td>Source</td><td>{{ a.store }}</td></tr>
+      <tr><td>First downloaded on Apple ID</td><td>{{ a.purchased }}</td></tr><tr><td>How it arrived</td><td>{{ a.arrival }}</td></tr>
+      {% endif %}
+      <tr><td>Permissions granted</td><td>{% for p in perms if p.allowed %}{{ p.service }}{{ ', ' if not loop.last }}{% else %}none{% endfor %}</td></tr>
+      <tr><td>Messages / calls (iOS interactions)</td><td>{% for d, n in inter %}{{ d }}: {{ n }} {% else %}none recorded{% endfor %}</td></tr>
+      {% if data %}<tr><td>Data used</td><td>{{ data.wwan_mb|num }} MB mobile · {{ data.wifi_mb|num }} MB Wi-Fi</td></tr>{% endif %}
+    </table>
+    <h3>Data containers</h3>
+    <table><tr><th>Domain</th><th class="num">Files</th><th class="num">Size</th><th>Range</th></tr>
+    {% for d in domains %}<tr><td class="mono small">{{ d.domain }}</td><td class="num">{{ d.n }}</td><td class="num">{{ d.b|mb }}</td><td class="small nowrap">{{ (d.a or '')[:10] }} → {{ (d.z or '')[:10] }}</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+<div class="card">
+  <h2>Day by day</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Day</th><th class="num">Opens</th><th class="num">Minutes</th><th class="num">Messages / calls</th><th class="num">Files written</th><th class="num">Network MB</th></tr>
+    {% for d in daily|reverse %}<tr><td><a href="{{ url_for('case_day', cid=case.id, day=d.day) }}">{{ d.day }}</a></td><td class="num">{{ d.opens or '' }}</td><td class="num">{{ d.session_min|num if d.session_min else '' }}</td><td class="num">{{ d.interactions or '' }}</td><td class="num">{{ d.files or '' }}</td><td class="num">{{ d.net_mb|num(1) if d.net_mb else '' }}</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

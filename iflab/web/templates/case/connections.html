@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "macros.html" import header %}
+{% block title %}Wi-Fi, Bluetooth, accounts{% endblock %}
+{% block body %}
+{% call header("Wi-Fi, Bluetooth & accounts", "Networks the phone knows, devices it paired with or saw, and accounts signed in on it.", case.meta.name) %}
+{% for t in ['wifi', 'bluetooth', 'accounts'] %}<a class="btn sm" href="{{ url_for('case_export', cid=case.id, table=t) }}">Export {{ t }} (CSV)</a>{% endfor %}{% endcall %}
+<div class="tiles">
+  <div class="tile"><div class="v">{{ wifi|selectattr('status', 'equalto', 'known')|list|length }}</div><div class="l">known Wi-Fi networks</div></div>
+  <div class="tile"><div class="v">{{ wifi|selectattr('status', 'equalto', 'removed')|list|length }}</div><div class="l">removed (forgotten) networks</div></div>
+  <div class="tile"><div class="v">{{ bt|length }}</div><div class="l">Bluetooth devices</div></div>
+  <div class="tile"><div class="v">{{ accounts|length }}</div><div class="l">accounts</div></div>
+</div>
+<div class="card">
+  <h2>Wi-Fi networks</h2>
+  <p class="muted small">"Last associated" is the last time the phone connected; "joined by user" is when someone picked the network by hand. Passwords are in the Keychain page (if decrypted).</p>
+  <div class="table-wrap" style="max-height:560px"><table><tr><th>SSID</th><th>Status</th><th>Added</th><th>Joined by user</th><th>Last associated</th><th>Last seen nearby</th><th>Security</th><th class="num">Access points</th><th>Flags</th></tr>
+  {% for w in wifi %}<tr><td><b>{{ w.ssid }}</b></td><td>{{ w.status }}</td><td class="small nowrap">{{ w.added }}</td><td class="small nowrap">{{ w.joined_user }}</td><td class="small nowrap">{{ w.last_associated }}</td><td class="small nowrap">{{ w.last_discovered }}</td><td class="small">{{ w.security }}</td><td class="num">{{ w.bssids or '' }}</td>
+    <td class="small">{{ 'hidden ' if w.hidden }}{{ 'hotspot ' if w.hotspot }}{{ 'public ' if w.public }}{{ w.add_reason }}</td></tr>
+  {% else %}<tr><td colspan="9" class="muted">No Wi-Fi data (it is only in encrypted backups).</td></tr>{% endfor %}</table></div>
+</div>
+<div class="grid g2">
+  <div class="card"><h2>Bluetooth devices</h2>
+    <div class="table-wrap"><table><tr><th>Name</th><th>Kind</th><th>Last seen</th><th>Last connected</th></tr>
+    {% for b in bt %}<tr><td>{{ b.name or '(no name)' }}<div class="muted small mono">{{ b.address }}</div></td><td class="small">{{ b.kind }}</td><td class="small nowrap">{{ b.last_seen }}</td><td class="small nowrap">{{ b.last_connected }}</td></tr>
+    {% else %}<tr><td colspan="4" class="muted">None.</td></tr>{% endfor %}</table></div></div>
+  <div class="card"><h2>Accounts</h2>
+    <div class="table-wrap"><table><tr><th>Type</th><th>Username</th><th>Added</th><th>Active</th></tr>
+    {% for a in accounts %}<tr><td>{{ a.type }}<div class="muted small">{{ a.description }}{{ ' · ' ~ a.owner if a.owner }}</div></td><td class="small wrap">{{ a.username }}</td><td class="small nowrap">{{ a.created }}</td><td>{{ 'yes' if a.active else '' }}</td></tr>
+    {% else %}<tr><td colspan="4" class="muted">None.</td></tr>{% endfor %}</table></div></div>
+</div>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% from "macros.html" import header %}
+{% block title %}{{ name }}{% endblock %}
+{% block body %}
+{% call header(name, "", case.meta.name ~ ' › Crash & system logs') %}<a class="btn sm" href="{{ url_for('case_logs', cid=case.id) }}">← Back</a>{% endcall %}
+<div class="card"><pre class="log" style="height:auto;max-height:80vh">{{ text }}</pre></div>
+{% endblock %}

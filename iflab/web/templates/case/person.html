@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, star with context %}
+{% block title %}{{ p.name }}{% endblock %}
+{% block body %}
+{% call header(p.name, ('In contacts' if p.is_contact else 'Not in contacts') ~ ' · ' ~ p.total ~ ' interactions · ' ~ (p.first or '')[:10] ~ ' → ' ~ (p.last or '')[:10], case.meta.name) %}
+{{ star(case, 'person', p.key, 'Person: ' ~ p.name, p.last, url_for('case_person', cid=case.id, key=p.key)) }}
+<a class="btn sm" href="{{ url_for('case_people', cid=case.id) }}">All people</a>{% endcall %}
+<div class="tiles">
+  <div class="tile"><div class="v">{{ p.calls }}</div><div class="l">calls · {{ p.call_min|num }} min</div></div>
+  <div class="tile"><div class="v">{{ p.sms_in }} / {{ p.sms_out }}</div><div class="l">SMS / iMessage in / out</div></div>
+  <div class="tile"><div class="v">{{ p.app_in }} / {{ p.app_out }}</div><div class="l">app messages in / out</div></div>
+</div>
+<div class="grid g2">
+  <div class="card"><h2>Identifiers</h2>
+    {% if contact %}<table class="kv"><tr><td>Name</td><td>{{ contact.name }}</td></tr>{% if contact.org %}<tr><td>Organisation</td><td>{{ contact.org }}</td></tr>{% endif %}
+      {% for pt in points %}<tr><td>{{ pt.kind }}{{ ' (' ~ pt.label ~ ')' if pt.label }}</td><td class="mono">{{ pt.value }}</td></tr>{% endfor %}
+      <tr><td>Created / modified</td><td>{{ contact.created }} / {{ contact.modified }}</td></tr></table>{% endif %}
+    <p class="small">Seen as: <span class="mono">{{ p.identifiers }}</span></p></div>
+  <div class="card"><h2>Calls ({{ calls|length }})</h2>
+    <div class="table-wrap" style="max-height:360px"><table><tr><th>Time</th><th>Number</th><th class="num">Duration</th></tr>
+    {% for c in calls %}<tr><td class="small nowrap">{{ c.ts }}</td><td>{{ c.number }}</td><td class="num">{{ c.duration|dur }}</td></tr>{% else %}<tr><td colspan="3" class="muted">None.</td></tr>{% endfor %}</table></div></div>
+</div>
+<div class="grid g2">
+  <div class="card"><h2>SMS / iMessage ({{ msgs|length }})</h2>
+    <div class="chat" style="max-height:520px;overflow:auto">{% for m in msgs|reverse %}<div class="msg {{ 'me' if m.from_me }}">{{ m.text }}<span class="ts">{{ m.ts }}</span></div>{% else %}<p class="muted">None.</p>{% endfor %}</div></div>
+  <div class="card"><h2>App messages ({{ inter|length }})</h2>
+    <div class="table-wrap" style="max-height:520px"><table><tr><th>Time</th><th>App</th><th>Direction</th></tr>
+    {% for i in inter %}<tr><td class="small nowrap">{{ i.ts }}</td><td>{{ i.app }}</td><td>{{ i.direction }}</td></tr>{% else %}<tr><td colspan="3" class="muted">None.</td></tr>{% endfor %}</table></div></div>
+</div>
+{% endblock %}

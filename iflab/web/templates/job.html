@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf %}
+{% block title %}{{ job.title }}{% endblock %}
+{% block body %}
+<div class="job" id="job" data-id="{{ job.id }}">
+  <section class="job-stage" aria-labelledby="job-title">
+    <div class="stage" data-scene="pipeline"><div id="scan-caption"><b>Preparing</b><span></span></div></div>
+    <div class="job-head">
+      <h1 id="job-title">{{ job.title }}</h1>
+      <p class="sub" id="job-current" aria-live="polite">Starting…</p>
+      <div class="progress" role="progressbar" aria-labelledby="job-title" aria-valuemin="0" aria-valuemax="100" id="job-progress"><div id="job-bar" style="width:0"></div></div>
+      <div class="row">
+        <span id="job-state" class="badge">…</span><span class="muted num" id="job-elapsed"></span><span class="spacer"></span>
+        <form method="post" action="{{ url_for('job_cancel', job_id=job.id) }}" id="job-cancel" data-confirm="The steps that already finished are kept in the case." data-confirm-title="Stop this job?" data-confirm-button="Stop job">{{ csrf() }}<button class="btn">Stop</button></form>
+        <a class="btn primary" id="job-open" href="{{ url_for('case_overview', cid=job.case_id) }}" hidden>Open results</a>
+      </div>
+    </div>
+  </section>
+  <div class="alert warn" id="job-prompt" role="status" hidden></div>
+  <div class="alert err" id="job-error" role="alert" hidden></div>
+  <div class="card"><h2>Steps</h2><ul class="steps" id="job-steps"></ul></div>
+  <details class="card" id="job-log-box"><summary><h2>Technical log</h2></summary><pre class="log" id="job-log" tabindex="0"></pre></details>
+</div>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ asset('scenes.js') }}"></script>{% endblock %}

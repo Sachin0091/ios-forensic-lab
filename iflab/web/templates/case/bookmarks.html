@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, csrf %}
+{% block title %}Bookmarks{% endblock %}
+{% block body %}
+{% call header("Bookmarks & tags", "Items you starred anywhere in the case, with your notes. They appear in the HTML and PDF reports.", case.meta.name) %}
+<a class="btn sm" href="{{ url_for('case_bookmarks_csv', cid=case.id) }}">Export CSV</a>{% endcall %}
+<div class="row" style="margin-bottom:12px">
+  <a class="btn sm {{ 'primary' if not tag }}" href="{{ url_for('case_bookmarks', cid=case.id) }}">All</a>
+  {% for t in BOOKMARK_TAGS %}<a class="btn sm {{ 'primary' if tag == t }}" href="{{ url_for('case_bookmarks', cid=case.id, tag=t) }}">{{ t }}</a>{% endfor %}
+</div>
+<div class="card">
+{% for b in items %}
+  <form method="post" action="{{ url_for('case_bookmark_edit', cid=case.id, bid=b.id, tag=tag) }}" class="finding">{{ csrf() }}
+    <div class="nowrap small">{{ b.ts or b.created }}<br><span class="badge">{{ b.kind }}</span></div>
+    <div style="flex:1">
+      <div class="t">{% if b.link %}<a href="{{ b.link }}">{{ b.title }}</a>{% else %}{{ b.title }}{% endif %}</div>
+      <div class="row" style="margin-top:6px">
+        <select name="tag">{% for t in BOOKMARK_TAGS %}<option {{ 'selected' if t == b.tag }}>{{ t }}</option>{% endfor %}</select>
+        <input type="text" name="note" value="{{ b.note }}" placeholder="examiner note" style="flex:1;min-width:240px">
+        <button class="btn sm">Save</button><button class="btn sm danger" name="delete" value="1">Remove</button>
+      </div>
+    </div>
+  </form>
+{% else %}<p class="muted">Nothing bookmarked{{ ' with this tag' if tag }}. Click ☆ next to messages, events, photos, notes, files or carved data to add it here.</p>{% endfor %}
+</div>
+{% endblock %}

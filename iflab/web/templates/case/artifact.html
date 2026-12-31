@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, csrf, pager, star, empty with context %}
+{% block title %}{{ a.name }}{% endblock %}
+{% block body %}
+{% call header(a.name, a.about) %}{% if a.rows %}<a class="btn" href="?{{ dict(request.args.to_dict(), format='csv')|urlencode }}">Export CSV</a>{% endif %}{% endcall %}
+{% if not a.rows %}{{ empty("No records", "This source has no data for this artifact.") }}{% else %}
+<div class="card">
+  <form class="filters"><label class="visually-hidden" for="aq">Search in this table</label><input type="search" id="aq" name="q" value="{{ f.q }}" placeholder="Search in this table…">
+    {% if dated %}<label for="af">From</label><input type="date" id="af" name="from" value="{{ f.from }}"><label for="at">to</label><input type="date" id="at" name="to" value="{{ f.to }}">{% endif %}
+    <button class="btn sm primary">Filter</button>{% if f.q or f.from or f.to %}<a class="btn sm" href="?">Clear</a>{% endif %}<span class="spacer"></span><span class="muted small">Click a row to see all of it</span></form>
+  <div class="table-wrap"><table class="rows"><thead><tr><th scope="col"><span class="visually-hidden">Bookmark</span></th>
+    {% for i, n, k in cols %}{% set d = 'asc' if sort == i and desc else 'desc' %}<th scope="col" {% if sort == i %}aria-sort="{{ 'descending' if desc else 'ascending' }}"{% endif %}><a href="?{{ dict(request.args.to_dict(), sort=i, dir=d, page=1)|urlencode }}">{{ n }}{% if sort == i %} <span aria-hidden="true">{{ '↓' if desc else '↑' }}</span>{% endif %}</a></th>{% endfor %}
+    <th scope="col">Source</th></tr></thead><tbody>
+  {% for r in rows %}{% set first = namespace(v='') %}
+  <tr>{% for i, n, k in cols if not first.v and not k.startswith('t:') and r['c' ~ i] %}{% set first.v = r['c' ~ i]|string %}{% endfor %}
+    <td>{{ star(case, 'artifact', a.key ~ ':' ~ r.rowid, (a.name ~ ': ' ~ first.v)[:200], r['c' ~ sort] if sort is not none and cols|selectattr(0, 'equalto', sort)|map(attribute=2)|first|default('', true)|string|truncate(2, true, '') == 't:' else '', url_for('case_artifact', cid=case.id, key=a.key)) }}</td>
+    {% for i, n, k in cols %}{% set v = r['c' ~ i] %}<td data-label="{{ n }}" class="{{ 'nowrap mono small' if k.startswith('t:') else ('num' if v is number else 'clip') }}">{{ v if v is not none else '' }}</td>{% endfor %}
+    <td>{% if src.get(r.src) %}<a class="small" href="{{ url_for('case_view', cid=case.id, fid=src[r.src]) }}">File</a>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="{{ cols|length + 2 }}" class="muted">Nothing matches.</td></tr>{% endfor %}</tbody></table></div>
+  {{ pager(pg) }}
+  {% if hidden %}<p class="muted small">Columns without any value in this case: {{ hidden|join(', ') }}.</p>{% endif %}
+  {% if a.note %}<p class="muted small">{{ a.note }}</p>{% endif %}
+</div>
+<details class="card"><summary><h2 style="display:inline">Source files ({{ '{:,}'.format(n_sources) }})</h2></summary>
+  <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th scope="col">File on the phone</th><th scope="col" class="num">Records</th><th scope="col">SHA-256</th></tr></thead><tbody>
+  {% for s in sources %}<tr><td class="wrap mono small"><a href="{{ url_for('case_view', cid=case.id, fid=s.file_id) }}">{{ s.domain }}/{{ s.path }}</a></td><td class="num">{{ '{:,}'.format(s.rows) }}</td><td class="mono small wrap">{{ s.sha256 or 'not hashed' }}</td></tr>{% endfor %}</tbody></table></div></details>
+{% endif %}{% endblock %}

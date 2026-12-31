@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, star with context %}
+{% block title %}Search{% endblock %}
+{% block body %}
+{% call header("Search everything", "Messages, calls, contacts, notes, calendar, photos, files, web, Wi-Fi, accounts, keychain, carved deleted data and the whole timeline.", case.meta.name) %}{% endcall %}
+<form class="card search-big" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="name, number, word, URL, SSID, file name…" autofocus>
+  {% if only %}<input type="hidden" name="in" value="{{ only }}">{% endif %}
+  <button class="btn primary">Search</button>
+</form>
+{% if q and q|length < 2 %}<p class="muted">Type at least 2 characters.</p>{% endif %}
+{% if q|length >= 2 %}<p class="muted">{{ '{:,}'.format(total) }} matches for <b>{{ q }}</b>{% if only %} in {{ only }} · <a href="?q={{ q|urlencode }}">all categories</a>{% endif %}</p>{% endif %}
+{% for name, table, n, rows in groups %}
+<div class="card hit-group">
+  <div class="row"><h2 style="margin:0">{{ name }} <span class="muted">{{ '{:,}'.format(n) }}</span></h2><span class="spacer"></span>
+  {% if not only and n > rows|length %}<a class="btn sm" href="?q={{ q|urlencode }}&in={{ table }}">Show {{ [n, 200]|min }}</a>{% endif %}</div>
+  <div class="table-wrap"><table>
+  {% for r in rows %}<tr>
+    {% if table == 'events' %}<td class="nowrap small">{{ r.ts }}</td><td class="small">{{ r.source }}</td><td>{{ r.app }}</td><td>{{ r.event }}</td><td class="small wrap">{{ r.detail }}</td>
+      <td>{{ star(case, 'event', r.ts ~ '|' ~ r.source ~ '|' ~ r.event ~ '|' ~ (r.detail or '')[:80], r.source ~ ': ' ~ r.event ~ ' ' ~ (r.detail or '')[:120], r.ts, url_for('case_day', cid=case.id, day=r.ts[:10]) if r.ts else '') }}</td>
+    {% elif table == 'messages' %}<td class="nowrap small">{{ r.ts }}</td><td>{{ '→ ' if r.from_me else '← ' }}{{ r.handle }}</td><td class="wrap">{{ r.text }}</td>
+      <td>{{ star(case, 'message', r.id, (('to ' if r.from_me else 'from ') ~ r.handle ~ ': ' ~ (r.text or ''))[:200], r.ts, url_for('case_comms', cid=case.id, tab='sms', chat=r.chat)) }}</td>
+    {% elif table == 'calls' %}<td class="nowrap small">{{ r.ts }}</td><td>{{ r.number }}</td><td class="num">{{ r.duration|dur }}</td>
+      <td>{{ star(case, 'call', r.ts ~ '|' ~ r.number, 'Call ' ~ r.number, r.ts, url_for('case_comms', cid=case.id)) }}</td>
+    {% elif table == 'contacts' %}<td><a href="{{ url_for('case_person', cid=case.id, key='c:' ~ r.id) }}">{{ r.name }}</a></td><td>{{ r.org }}</td><td class="small">{{ r.phones }}</td><td class="small">{{ r.emails }}</td>
+    {% elif table == 'people' %}<td><a href="{{ url_for('case_person', cid=case.id, key=r.key) }}">{{ r.name }}</a></td><td class="num">{{ r.total }} interactions</td><td class="small">{{ r.last }}</td>
+    {% elif table == 'notes' %}<td class="nowrap small">{{ r.ts }}</td><td><a href="{{ url_for('case_notes', cid=case.id, note=r.id) }}">{{ r.title or '(untitled)' }}</a></td><td class="small">{{ r.folder }}</td><td class="small wrap">{{ r.body }}</td>
+      <td>{{ star(case, 'note', r.id, 'Note: ' ~ (r.title or ''), r.ts, url_for('case_notes', cid=case.id, note=r.id)) }}</td>
+    {% elif table == 'calendar' %}<td class="nowrap small">{{ r.ts }}</td><td>{{ r.title }}</td><td class="small">{{ r.location }}</td><td class="small">{{ r.calendar }}</td>
+    {% elif table == 'photos' %}<td>{% if r.thumb_id %}<img src="{{ url_for('photo_thumb', cid=case.id, pid=r.id) }}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:4px">{% endif %}</td>
+      <td class="nowrap small">{{ r.ts }}</td><td><a href="{{ url_for('case_photo', cid=case.id, pid=r.id) }}">{{ r.original_name or r.filename }}</a></td><td>{{ r.media }}</td>
+    {% elif table == 'web_history' %}<td class="nowrap small">{{ r.ts }}</td><td class="wrap small">{{ r.url }}</td><td class="small">{{ r.source }}</td>
+    {% elif table == 'files' %}<td class="nowrap small">{{ r.ts }}</td><td>{{ r.app }}</td><td class="mono small wrap">{{ r.path }}</td><td><a class="btn sm" href="{{ url_for('case_file', cid=case.id, file_id=r.file_id) }}">Download</a></td>
+      <td>{{ star(case, 'file', r.file_id, r.app ~ ': ' ~ r.path, r.ts, url_for('case_files', cid=case.id, q=r.path)) }}</td>
+    {% elif table == 'apps' %}<td><a href="{{ url_for('case_app', cid=case.id, app_id=r.name) }}">{{ r.name }}</a></td><td class="mono small">{{ r.bundle }}</td><td>{{ r.version }}</td><td class="small">{{ r.first_seen }}</td>
+    {% elif table == 'recovered' %}<td>{{ r.label }}</td><td class="small">{{ r.region }} p{{ r.page }}</td><td>{{ r.kind }}</td><td class="wrap small">{{ r.text }}</td>
+      <td>{{ star(case, 'recovered', r.path ~ '|' ~ r.page ~ '|' ~ r.text[:60], 'Carved from ' ~ r.label ~ ': ' ~ r.text[:150], '', url_for('case_recovered', cid=case.id, q=r.text[:40])) }}</td>
+    {% else %}{% for v in r %}<td class="small wrap">{{ v }}</td>{% endfor %}{% endif %}
+  </tr>{% endfor %}
+  </table></div>
+</div>
+{% endfor %}
+{% if more %}<h2 style="margin:26px 0 12px">In all artifacts</h2>{% endif %}
+{% for a, n, rows in more %}
+<div class="card hit-group"><div class="row"><h2 style="margin:0">{{ a.name }} <span class="muted">{{ '{:,}'.format(n) }}</span></h2><span class="muted small">{{ a.category }}</span><span class="spacer"></span><a class="btn sm" href="{{ url_for('case_artifact', cid=case.id, key=a.key, q=q) }}">Open</a></div>
+  <ul class="hits">{% for r in rows %}<li>{% for k, v in r %}<span><small>{{ k }}</small> {{ v[:240] }}{{ '…' if v|length > 240 }}</span>{% endfor %}</li>{% endfor %}</ul></div>
+{% endfor %}
+{% endblock %}

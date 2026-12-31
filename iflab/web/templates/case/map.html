@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "macros.html" import header %}
+{% block title %}Map & routes{% endblock %}
+{% block body %}
+{% call header("Map: routes & photos", "GPS routes recorded by Health workouts and the locations of geotagged photos and videos, on one interactive map.", case.meta.name) %}
+{% if routes %}<a class="btn sm" href="{{ url_for('case_routes_gpx', cid=case.id) }}">Export routes (GPX)</a>
+<a class="btn sm" href="{{ url_for('case_export', cid=case.id, table='route_points') }}">Export points (CSV)</a>{% endif %}
+{% endcall %}
+
+{% if routes %}
+<div class="tiles">
+  <div class="tile"><div class="v">{{ totals.n }}</div><div class="l">GPS routes</div></div>
+  <div class="tile"><div class="v">{{ '{:,}'.format(totals.p or 0) }}</div><div class="l">GPS points</div></div>
+  <div class="tile"><div class="v">{{ totals.km|num(1) }}</div><div class="l">km of GPS track</div></div>
+  <div class="tile"><div class="v small">{{ totals.a }} → {{ totals.b }}</div><div class="l">date range</div></div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="row" style="margin-bottom:10px">
+    {% for a, col in legend %}<span class="small"><span class="swatch" style="background:{{ col }}"></span>{{ a }}</span>{% endfor %}
+    <span class="small muted">○ start · ● end</span>
+    <span class="small"><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" class="photo-dot"/></svg> photo</span>
+    <span class="small"><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" class="photo-dot video"/></svg> video</span>
+    <span class="spacer"></span>
+    <span class="muted small">Drag to pan · scroll / double-click to zoom · hover a route for time, speed and altitude</span>
+  </div>
+  <div class="map" data-src="{{ url_for('api_routes', cid=case.id) }}" data-photos="{{ url_for('api_photos', cid=case.id) }}" {% if focus is not none %}data-focus="{{ focus }}"{% endif %}></div>
+  <p class="muted small" style="margin-top:8px">Map tiles are loaded from the selected online basemap, which reveals the viewed area to that tile server.
+     Choose <b>None (offline)</b> in the map's top-right menu to keep everything on this computer.</p>
+</div>
+
+<div class="card">
+  <div class="row"><h2 style="margin:0">Routes</h2><span class="spacer"></span><button class="btn sm" id="routes-all" type="button">Show all</button></div>
+  <div class="table-wrap"><table>
+    <tr><th></th><th>Start</th><th>Activity</th><th class="num">Duration</th><th class="num">GPS km</th><th class="num">Points</th><th>Area (lat / lon)</th><th></th></tr>
+    {% for r in routes %}
+    <tr class="route-row {{ 'sel' if focus == r.id }}" data-id="{{ r.id }}">
+      <td><input type="checkbox" checked data-route-toggle="{{ r.id }}" title="show / hide"></td>
+      <td class="mono nowrap"><a href="#" data-route-focus="{{ r.id }}">{{ r.start }}</a></td>
+      <td class="nowrap"><span class="swatch" style="background:{{ color(r.activity) }}"></span>{{ r.activity }}</td>
+      <td class="num">{{ r.minutes }} min</td><td class="num">{{ r.km }}</td><td class="num">{{ r.points }}</td>
+      <td class="mono small">{{ '%.4f'|format(r.min_lat) }}…{{ '%.4f'|format(r.max_lat) }} / {{ '%.4f'|format(r.min_lon) }}…{{ '%.4f'|format(r.max_lon) }}</td>
+      <td class="nowrap"><a class="btn sm" href="{{ url_for('case_day', cid=case.id, day=r.day) }}">Day</a>
+          <a class="btn sm" href="{{ url_for('case_routes_gpx', cid=case.id, route=r.id) }}">GPX</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" class="muted">No GPS routes. Routes exist only for outdoor workouts recorded with location (Apple Watch / Fitness, or apps that save routes to Health) and only in <b>encrypted</b> backups.</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+
+<div class="card">
+  <h2>All workouts ({{ workouts|length }})</h2>
+  <div class="table-wrap"><table><tr><th>Start</th><th>Activity</th><th class="num">Minutes</th><th class="num">km</th><th>Route</th></tr>
+  {% for w in workouts %}<tr><td class="mono nowrap">{{ w.start }}</td><td>{{ w.activity }}</td><td class="num">{{ w.minutes }}</td><td class="num">{{ w.km }}</td>
+    <td>{% if w.route_id is not none %}<a href="#" data-route-focus="{{ w.route_id }}">Show</a>{% else %}<span class="muted small">no GPS</span>{% endif %}</td></tr>{% endfor %}</table></div>
+  <p class="muted small">GPS km is measured along the recorded track and can be shorter than the workout distance when GPS was only on for part of it (indoor start, weak signal, Watch without phone).</p>
+</div>
+<script src="{{ asset('map.js') }}"></script>
+{% endblock %}

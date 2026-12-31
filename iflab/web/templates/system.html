@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "macros.html" import header %}
+{% block title %}System check{% endblock %}
+{% block body %}
+{% call header("System check", "Open-source tools this project drives.") %}{% endcall %}
+<div class="card">
+  <table>
+    <tr><th>Tool</th><th>Purpose</th><th>Status</th><th>Path / install</th></tr>
+    {% for t in tools %}
+    <tr>
+      <td><code>{{ t.name }}</code>{% if t.required %} <span class="muted small">required</span>{% endif %}</td>
+      <td>{{ t.purpose }}</td>
+      <td>{% if t.ok %}<span class="badge st-done">found</span>{% else %}<span class="badge {{ 'st-failed' if t.required else 'st-pending' }}">missing</span>{% endif %}</td>
+      <td class="small">{% if t.ok %}<code>{{ t.path }}</code> <span class="muted">{{ versions.get(t.name, '') }}</span>{% else %}<code>{{ t.install }}</code>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
+<div class="grid g2">
+  <div class="card">
+    <h2>Storage</h2>
+    <p>Cases are stored in <code>{{ data_dir }}</code>. Change with <code>--data PATH</code> or <code>IFLAB_DATA</code>.</p>
+    <p class="muted small">Decrypted backups contain everything on the phone in readable form. Keep this computer locked and delete decrypted copies when done (Case → Manage).</p>
+  </div>
+  <div class="card">
+    <h2>Credits</h2>
+    <ul class="small">
+      <li><a href="https://libimobiledevice.org" rel="noreferrer">libimobiledevice</a> - USB communication with iOS (LGPL-2.1)</li>
+      <li><a href="https://github.com/mvt-project/mvt" rel="noreferrer">Mobile Verification Toolkit (mvt)</a> by Amnesty International Security Lab - decryption, parsing, spyware IOCs</li>
+      <li><a href="https://github.com/mvt-project/mvt-indicators" rel="noreferrer">mvt-indicators</a> - public spyware indicators</li>
+      <li>Flask, Jinja2 - web GUI</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

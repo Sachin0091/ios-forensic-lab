@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, csrf, pager, star, empty with context %}
+{% block title %}{{ f.path.rsplit('/', 1)[-1] }}{% endblock %}
+{% block body %}{% call header(f.path.rsplit('/', 1)[-1], f.app) %}<a class="btn" href="{{ url_for('case_file', cid=case.id, file_id=f.file_id) }}">Download file</a>{% endcall %}
+<div class="card"><table class="kv">
+<tr><th scope="row">Path on the phone</th><td class="mono small wrap">{{ f.domain }}/{{ f.path }}</td></tr>
+<tr><th scope="row">Type, size, changed</th><td>{{ f.type }}, {{ f.bytes|mb }}{{ ', ' ~ f.modified if f.modified }}</td></tr>
+<tr><th scope="row">SHA-256</th><td class="mono small wrap">{{ f.sha256 or 'not hashed' }}</td></tr>
+{% if f.md5 %}<tr><th scope="row">MD5</th><td class="mono small wrap">{{ f.md5 }}</td></tr>{% endif %}
+{% if used %}<tr><th scope="row">Used for</th><td>{% for u in used %}<a href="{{ url_for('case_artifact', cid=case.id, key=u.key) }}">{{ u.name }}</a>{{ ', ' if not loop.last }}{% endfor %}</td></tr>{% endif %}
+</table></div>
+{% if kind == 'db' %}
+<div class="db-view"><nav class="card db-tables" aria-label="Tables"><h2>Tables</h2><ul>{% for n, k in tables %}<li><a href="?table={{ n|urlencode }}" {% if n == table %}aria-current="true"{% endif %}><span>{{ n }}</span><span class="num muted">{{ '{:,}'.format(k) if k is not none else '?' }}</span></a></li>{% endfor %}</ul></nav>
+<div class="card">{% if cols %}<h2>{{ table }}</h2><div class="table-wrap"><table class="rows"><thead><tr>{% for c in cols %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead><tbody>
+{% for r in cells %}<tr>{% for v, note in r %}<td class="clip" data-label="{{ cols[loop.index0] }}">{{ v }}{% if note %}<div class="muted small nowrap">{{ note }}</div>{% endif %}</td>{% endfor %}</tr>{% else %}<tr><td class="muted" colspan="{{ cols|length }}">This table is empty.</td></tr>{% endfor %}</tbody></table></div>{{ pager(pg) }}
+<p class="muted small">Dates under numbers are worked out from the column's name and size, and shown in the phone's time zone.</p>{% else %}<p class="muted">No tables.</p>{% endif %}</div></div>
+{% elif kind == 'pairs' %}<div class="card"><div class="table-wrap"><table class="rows"><thead><tr><th scope="col">Setting</th><th scope="col">Value</th></tr></thead><tbody>{% for k, v in pairs %}<tr><td class="wrap small" data-label="Setting">{{ k }}</td><td class="clip" data-label="Value">{{ v if v is not none else '' }}</td></tr>{% endfor %}</tbody></table></div>{% if more %}<p class="muted small">First 5,000 values. Download the file for the rest.</p>{% endif %}</div>
+{% elif kind == 'image' %}<div class="card"><img class="photo-big" src="{{ url_for('case_view_image', cid=case.id, fid=f.file_id) }}" alt="Preview of {{ f.path.rsplit('/', 1)[-1] }}"></div>
+{% else %}<div class="card">{% if hex %}<p class="muted small">Binary file. The first 4 KB:</p>{% endif %}<pre class="log">{{ text }}</pre></div>{% endif %}{% endblock %}

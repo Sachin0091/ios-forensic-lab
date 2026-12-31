@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "macros.html" import header %}
+{% block title %}Permissions & location{% endblock %}
+{% block body %}
+{% call header("Permissions & location", "Which app can use the camera, microphone, contacts, photos, motion sensors and location.", case.meta.name) %}{% endcall %}
+<div class="card">
+  <h2>Privacy permissions <span class="muted small">(✔ allowed · ✕ denied)</span></h2>
+  <div class="table-wrap"><table>
+    <tr><th>App</th>{% for s in services %}<th>{{ s }}</th>{% endfor %}</tr>
+    {% for app, perms in matrix|dictsort %}
+    <tr><td><a href="{{ url_for('case_app', cid=case.id, app_id=app) }}">{{ app }}</a></td>
+      {% for s in services %}<td class="right">{% if s in perms %}{% if perms[s] %}<span class="perm-yes" title="allowed">✔</span>{% else %}<span class="perm-no" title="denied">✕</span>{% endif %}{% endif %}</td>{% endfor %}</tr>
+    {% endfor %}
+  </table></div>
+</div>
+<div class="card">
+  <h2>Apps registered with Location Services ({{ loc|length }})</h2>
+  <p>{% for l in loc if not l.system %}<span class="badge st-pending">{{ l.app }}</span> {% endfor %}</p>
+  <details><summary class="muted small">System services ({{ loc|selectattr('system')|list|length }})</summary>
+  <p class="small">{% for l in loc if l.system %}{{ l.app }}{{ ', ' if not loop.last }}{% endfor %}</p></details>
+</div>
+{% endblock %}

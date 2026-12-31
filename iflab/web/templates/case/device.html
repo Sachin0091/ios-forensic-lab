@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "macros.html" import header %}
+{% block title %}Device & setup{% endblock %}
+{% block body %}
+{% call header("Device & setup history", "Identity, first use, restore / reset history and backup details.", case.meta.name) %}{% endcall %}
+<div class="grid g2">
+  <div class="card">
+    <h2>First use &amp; reset history</h2>
+    <table class="kv">
+      <tr><td>First use of this phone (estimated)</td><td><b>{{ setup.get('first_use_estimate', 'unknown') }}</b> <span class="muted small">({{ setup.get('apps_created_that_day', '?') }} app containers created that day)</span></td></tr>
+      <tr><td>Set up by restoring a backup</td><td>{{ setup.get('restored_from_backup', 'unknown') }}</td></tr>
+      <tr><td>Setup assistant state</td><td>{{ setup.get('SetupState', '') }} · version {{ setup.get('SetupVersion', '') }}</td></tr>
+      <tr><td>Setup assistant last finished</td><td>{{ setup.get('SetupLastExit', '') }}</td></tr>
+      <tr><td>iCloud first started</td><td>{{ setup.get('CKStartupTime', '') }}</td></tr>
+      <tr><td>Country / language</td><td>{{ setup.get('GuessedCountry', '') }} · {{ setup.get('Language', '') }} · {{ setup.get('Locale', '') }}</td></tr>
+      <tr><td>Oldest file in backup</td><td>{{ setup.get('oldest_file_in_backup', '') }} <span class="muted small">(older dates = data restored from earlier devices)</span></td></tr>
+      <tr><td>Configuration profiles</td><td>{{ setup.get('configuration_profiles', '0') }}</td></tr>
+      <tr><td>Supervised / MDM</td><td>{{ setup.get('supervised_or_mdm', 'unknown') }}</td></tr>
+      <tr><td>Number of resets</td><td class="muted">{{ setup.get('reset_counter', '') }}</td></tr>
+    </table>
+    {% if setup.chronicle %}<h3>Setup / iOS update chronicle</h3><pre class="small" style="white-space:pre-wrap">{{ setup.chronicle }}</pre>{% endif %}
+  </div>
+  <div class="card">
+    <h2>Device identity <span class="muted small">(from the backup)</span></h2>
+    <table class="kv">{% for k, v in device.items() %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</table>
+    <h3>Backup</h3>
+    <table class="kv">{% for k, v in backup.items() %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</table>
+    <h3>Other artifact counts</h3>
+    <table class="kv">{% for k, v in counts.items() %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</table>
+  </div>
+</div>
+{% if live %}
+<div class="card">
+  <h2>Live device snapshot <span class="muted small">(read over USB at acquisition time)</span></h2>
+  <div class="table-wrap"><table class="kv">{% for k, v in live.items()|sort %}<tr><td class="mono">{{ k }}</td><td class="wrap">{{ v }}</td></tr>{% endfor %}</table></div>
+</div>
+{% endif %}
+{% endblock %}

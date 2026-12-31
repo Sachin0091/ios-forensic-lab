@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, pager %}
+{% block title %}People & contacts{% endblock %}
+{% block body %}
+{% call header("People & contacts", "Everyone this phone communicated with - calls, SMS/iMessage and app messages - matched against the address book.", case.meta.name) %}
+<a class="btn sm" href="{{ url_for('case_export', cid=case.id, table='people') }}">Export people (CSV)</a>
+<a class="btn sm" href="{{ url_for('case_export', cid=case.id, table='contacts') }}">Export contacts (CSV)</a>{% endcall %}
+<div class="tiles">
+  <div class="tile"><div class="v">{{ contacts }}</div><div class="l">contacts in address book</div></div>
+  <div class="tile"><div class="v">{{ pg.total }}</div><div class="l">people / identifiers communicated with</div></div>
+  <div class="tile"><div class="v">{{ unknown }}</div><div class="l">not in contacts</div></div>
+</div>
+<div class="card graph">
+  <div class="row"><h2 style="margin:0">Communication graph · top {{ n }}</h2><span class="spacer"></span>
+    <span class="small"><span class="swatch" style="background:var(--series-1)"></span>mostly calls</span>
+    <span class="small"><span class="swatch" style="background:var(--series-2)"></span>mostly SMS / iMessage</span>
+    <span class="small"><span class="swatch" style="background:var(--series-3)"></span>mostly app messages</span>
+    {% for k in [15, 30, 60] %}<a class="btn sm {{ 'primary' if n == k }}" href="?n={{ k }}" {% if n == k %}aria-current="true"{% endif %}>{{ k }}<span class="visually-hidden"> people shown</span></a>{% endfor %}</div>
+  <p class="muted small">Closer to the centre and bigger = more contact. Click a person for every call and message.</p>
+  {% if graph.nodes %}
+  <svg viewBox="0 0 {{ graph.size }} {{ graph.size }}" aria-labelledby="graph-title" focusable="false"><title id="graph-title">Communication graph: this phone in the centre, the people it contacted most around it</title>
+    {% for nd in graph.nodes %}<line class="edge" x1="{{ graph.cx }}" y1="{{ graph.cy }}" x2="{{ nd.x }}" y2="{{ nd.y }}" stroke-width="{{ nd.edge }}"/>{% endfor %}
+    {% for nd in graph.nodes %}<a href="{{ url_for('case_person', cid=case.id, key=nd.key) }}" aria-label="{{ nd.name }}, {{ nd.total }} interactions, {{ {'var(--series-1)': 'mostly calls', 'var(--series-2)': 'mostly SMS / iMessage', 'var(--series-3)': 'mostly app messages'}[nd.color] }}"><g class="node"><title>{{ nd.name }} · {{ nd.total }} interactions</title>
+      <circle cx="{{ nd.x }}" cy="{{ nd.y }}" r="{{ nd.r }}" style="fill:{{ nd.color }}"/>
+      <text x="{{ nd.lx }}" y="{{ nd.ly }}" text-anchor="{{ nd.anchor }}">{{ nd.name[:22] }}</text></g></a>{% endfor %}
+    <g class="me"><circle cx="{{ graph.cx }}" cy="{{ graph.cy }}" r="24"/><text x="{{ graph.cx }}" y="{{ graph.cy + 4 }}" text-anchor="middle">This phone</text></g>
+  </svg>
+  {% else %}<p class="muted">No communication records.</p>{% endif %}
+</div>
+<div class="card">
+  <h2>Everyone</h2>
+  <div class="table-wrap"><table><thead><tr><th scope="col">Name</th><th scope="col" class="num">Calls</th><th scope="col" class="num">Call min</th><th scope="col" class="num">SMS in / out</th><th scope="col" class="num">App msgs in / out</th><th scope="col">Top apps</th><th scope="col">First</th><th scope="col">Last</th></tr></thead>
+  {% for p in rows %}<tr><td><a href="{{ url_for('case_person', cid=case.id, key=p.key) }}">{{ p.name }}</a>{% if not p.is_contact %} <span class="muted small">not in contacts</span>{% endif %}</td>
+    <td class="num">{{ p.calls or '' }}</td><td class="num">{{ p.call_min|num if p.call_min else '' }}</td><td class="num">{{ p.sms_in }} / {{ p.sms_out }}</td><td class="num">{{ p.app_in }} / {{ p.app_out }}</td>
+    <td class="small">{% for a, n in (p.apps|loads).items() %}{{ a }} ({{ n }}){{ ', ' if not loop.last }}{% endfor %}</td>
+    <td class="small nowrap">{{ (p.first or '')[:10] }}</td><td class="small nowrap">{{ (p.last or '')[:10] }}</td></tr>{% endfor %}
+  </table></div>
+  {{ pager(pg) }}
+</div>
+{% endblock %}

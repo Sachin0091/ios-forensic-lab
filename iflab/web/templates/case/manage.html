@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, csrf %}
+{% block title %}Manage & storage{% endblock %}
+{% block body %}
+{% call header("Manage & storage", "Case details, processing and disk space. Every change here is written to the chain of custody.") %}
+<a class="btn" href="{{ url_for('case_evidence', cid=case.id) }}">Evidence & custody</a>
+{% endcall %}
+{% if running %}<div class="alert info" role="status">A job is running for this case. Processing and deleting are disabled until it finishes.</div>{% endif %}
+
+<div class="grid g2">
+  <div class="card">
+    <h2>Case details</h2>
+    <form method="post" action="{{ url_for('case_edit', cid=case.id) }}" class="stack" style="margin-top:-8px">{{ csrf() }}
+      <label for="f-name">Case name</label><input type="text" id="f-name" name="name" value="{{ case.meta.name }}" required>
+      <label for="f-examiner">Examiner</label><input type="text" id="f-examiner" name="examiner" value="{{ case.meta.examiner or '' }}">
+      <label for="f-notes">Notes</label><textarea id="f-notes" name="notes" rows="3">{{ case.meta.notes or '' }}</textarea>
+      <div style="margin-top:12px"><button class="btn primary">Save details</button></div>
+    </form>
+    <h3>Source</h3>
+    <table class="kv">
+      {% for k, label in [('id', 'Case ID'), ('source', 'Source'), ('created', 'Created'), ('device_name', 'Device'), ('ios', 'iOS'),
+                          ('product_type', 'Model'), ('udid', 'UDID'), ('timezone', 'Time zone'), ('backup_path', 'Backup folder'),
+                          ('decrypted_path', 'Decrypted copy')] %}
+      {% set v = case.id if k == 'id' else case.meta.get(k) %}
+      {% if v %}<tr><th scope="row">{{ label }}</th><td class="wrap {{ 'mono small' if k in ('id', 'udid', 'backup_path', 'decrypted_path') }}">{{ 'USB acquisition' if v == 'device' else ('Imported backup' if v == 'import' else v) }}</td></tr>{% endif %}
+      {% endfor %}
+      <tr><th scope="row">Case folder</th><td class="mono small wrap">{{ case.path }}</td></tr>
+    </table>
+    {% if jobs %}<h3>Jobs in this session</h3>
+    <table>{% for j in jobs %}<tr><td><a href="{{ url_for('job_page', job_id=j.id) }}">{{ j.title }}</a></td><td class="right"><span class="badge st-{{ j.state }}">{{ j.state }}</span></td></tr>{% endfor %}</table>{% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Processing</h2>
+    <h3 style="margin-top:0">Re-run analysis</h3>
+    <p class="muted small">Rebuilds the case database and reports from the decrypted backup, mvt results and sysdiagnose - for example after updating this tool.</p>
+    <form method="post" action="{{ url_for('case_reanalyze', cid=case.id) }}">{{ csrf() }}<button class="btn" {{ 'disabled' if not case.decrypted_dir or running }}>Re-analyze</button>
+    {% if not case.decrypted_dir %}<span class="muted small">Needs the decrypted backup.</span>{% endif %}</form>
+
+    <h3>Sysdiagnose</h3>
+    <p class="muted small">Adds per-app screen time (power log), lock / unlock events, battery, notifications, app install / uninstall history and the shutdown.log spyware check.
+    iOS can't start one remotely: after clicking <b>Collect</b>, press <b>Volume Up + Volume Down + Side button</b> together for about 1 second on the unlocked, connected phone. It downloads automatically after 5–10 minutes.</p>
+    {% if sysdiags %}<p class="small">In this case: {% for s in sysdiags %}<span class="mono">{{ s }}</span>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+    <div class="row">
+      <form method="post" action="{{ url_for('case_sysdiag_collect', cid=case.id) }}">{{ csrf() }}<button class="btn" {{ 'disabled' if not connected or running }}>Collect from connected phone</button></form>
+      {% if not connected %}<span class="muted small">This case's phone isn't connected.</span>{% endif %}
+    </div>
+    <form method="post" action="{{ url_for('case_sysdiag_import', cid=case.id) }}" class="row" style="margin-top:10px">{{ csrf() }}
+      <label for="f-sysdiag" class="visually-hidden">Path of a sysdiagnose archive</label>
+      <input type="text" id="f-sysdiag" name="path" placeholder="/path/to/sysdiagnose_….tar.gz" required style="flex:1;min-width:220px"><button type="button" class="btn" data-pick="file" data-pick-into="#f-sysdiag" hidden>Choose…</button><button class="btn" {{ 'disabled' if running }}>Import archive</button></form>
+
+    <h3>More</h3>
+    <div class="row">
+      <a class="btn sm" href="{{ url_for('case_keychain', cid=case.id) }}">Decrypt keychain</a>
+      <a class="btn sm" href="{{ url_for('case_evidence', cid=case.id) }}">Verify evidence</a>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head"><h2 id="storage-heading">Storage &amp; cleanup</h2><span class="spacer"></span><span class="muted">{{ store_total|mb }} in this case</span></div>
+  {% set present = store|selectattr('bytes')|sort(attribute='bytes', reverse=true)|list %}
+  {% if present %}
+  <div class="storage-bar" aria-hidden="true">
+    {% for s in present %}<span style="width:{{ (s.bytes * 100 / (store_total or 1))|round(2) }}%;background:{{ colors[loop.index0 % colors|length] }}"></span>{% endfor %}
+  </div>
+  <div class="storage-legend">{% for s in present %}<span><span class="sw" style="background:{{ colors[loop.index0 % colors|length] }}"></span>{{ s.label }} · {{ s.bytes|mb }}</span>{% endfor %}</div>
+  {% endif %}
+  <p class="muted small">Delete parts you no longer need to free space or remove sensitive copies. The case record, hashes, chain of custody and audit log are always kept, and every deletion is logged.
+     Backups imported from folders outside the case are never touched.</p>
+  <div class="table-wrap"><table aria-labelledby="storage-heading">
+    <thead><tr><th scope="col">Part</th><th scope="col">What deleting it means</th><th scope="col" class="num">Size</th><th scope="col" class="right"><span class="visually-hidden">Actions</span></th></tr></thead>
+    {% for group, title in [(true, 'Original evidence - cannot be regenerated'), (false, 'Derived data - can be regenerated')] %}
+    <tbody>
+    <tr><td colspan="4" class="section-label">{{ title }}</td></tr>
+    {% for s in store if (s.key in original) == group and (s.key != 'ileapp' or s.exists) %}
+    <tr class="{{ 'original' if group }}">
+      <td class="nowrap"><b>{{ s.label }}</b></td>
+      <td class="small muted">{{ s.note }}</td>
+      <td class="num nowrap">{{ s.bytes|mb if s.exists else '—' }}</td>
+      <td class="right">{% if s.exists %}
+        <form method="post" action="{{ url_for('case_delete_component', cid=case.id, key=s.key) }}" style="display:inline"
+              data-confirm="Delete “{{ s.label }}” from this case? {{ s.note }} The deletion is recorded in the chain of custody. This cannot be undone."
+              data-confirm-title="Delete {{ s.label|lower }}?" data-confirm-word="{{ case.id if group else 'DELETE' }}">{{ csrf() }}<input type="hidden" name="confirm" value="">
+          <button class="btn sm danger" aria-label="Delete {{ s.label }}" {% if running %}aria-disabled="true" title="A job is running for this case"{% endif %}>Delete</button></form>
+      {% else %}<span class="muted small">not present</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+    {% endfor %}
+  </table></div>
+</div>
+
+<div class="card" style="border-color:color-mix(in srgb, var(--crit) 40%, var(--border))">
+  <h2 style="color:var(--crit)">Danger zone</h2>
+  <div class="row"><div style="flex:1;min-width:260px"><b>Delete this case</b><div class="muted small">Removes the whole case folder: the acquired backup, decrypted copy, results, reports and logs. The deletion is recorded in the <a href="{{ url_for('deletions') }}">deletion log</a>. Backups imported from other folders are not touched.</div></div>
+  <form method="post" action="{{ url_for('case_delete', cid=case.id) }}" data-confirm="Permanently delete the case “{{ case.meta.name }}” and everything in its folder. This cannot be undone."
+        data-confirm-title="Delete case?" data-confirm-word="{{ case.id }}" data-confirm-button="Delete case">{{ csrf() }}
+    <input type="hidden" name="confirm" value=""><input type="hidden" name="from" value="manage">
+    <button class="btn danger-solid" {% if running %}aria-disabled="true" title="A job is running for this case"{% endif %}>Delete case</button></form></div>
+</div>
+{% endblock %}

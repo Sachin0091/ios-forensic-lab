@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, chart %}
+{% block title %}Screen time (sysdiagnose){% endblock %}
+{% block body %}
+{% call header("Screen time (sysdiagnose)", "Per-app foreground time from the iOS power log, plus screen, battery, notifications and install history.", case.meta.name) %}{% endcall %}
+{% if not sd.get('archive') %}
+<div class="card">
+  <h2>No sysdiagnose in this case yet</h2>
+  <p>Backups don't contain Screen Time. A <b>sysdiagnose</b> does: the power log inside it records how long each app was on screen, hour by hour, for roughly the last 1–2 weeks (older days are rolled up or deleted by iOS).</p>
+  <ol>
+    <li>Connect and unlock the phone.</li>
+    <li>Open <a href="{{ url_for('case_manage', cid=case.id) }}">Manage case</a> and click <b>Collect from connected phone</b>.</li>
+    <li>On the phone, press <b>Volume Up + Volume Down + Side button</b> together for about 1 second (a short vibration confirms it).</li>
+    <li>Wait 5–10 minutes. The archive downloads and is analysed automatically.</li>
+  </ol>
+  <p class="muted small">Already have a <span class="mono">sysdiagnose_….tar.gz</span> (e.g. copied from Settings → Privacy & Security → Analytics & Improvements → Analytics Data)? Import it on the Manage case page.</p>
+</div>
+{% else %}
+<div class="tiles">
+  <div class="tile"><div class="v">{{ (days|sum(attribute='m') / 60)|num(1) }}</div><div class="l">hours on screen (all days)</div></div>
+  <div class="tile"><div class="v">{{ days|length }}</div><div class="l">days in power log</div></div>
+  <div class="tile"><div class="v">{{ ((days|sum(attribute='m')) / (days|length or 1))|num }}</div><div class="l">avg minutes / day</div></div>
+  <div class="tile"><div class="v">{{ apps|length }}</div><div class="l">apps {{ 'on ' ~ sel if sel else 'with screen time' }}</div></div>
+  <div class="tile"><div class="v small">{{ sd.get('created', '—') }}</div><div class="l">sysdiagnose taken</div></div>
+</div>
+<div class="alert info small">Times come from <code>PLAppTimeService_Aggregate_AppRunTime</code> (hourly screen-on time per app). The power log keeps hour-by-hour detail for about two weeks and daily totals for older days, so this covers {{ sd.get('screen_time_range', 'a short window') }}; the by-hour chart only uses the hourly days.</div>
+{% if sel %}<p><a class="btn sm" href="{{ url_for('case_screentime', cid=case.id) }}">← all days</a> Showing <b>{{ sel }}</b> · <a href="{{ url_for('case_day', cid=case.id, day=sel) }}">open this day in the daily timeline</a></p>{% endif %}
+<div class="grid g2">
+  <div class="card"><h2>Screen time per day (minutes)</h2>{{ chart(day_chart, 190) }}
+    <div class="row small" style="margin-top:8px">{% for d in days|reverse %}<a class="btn sm {{ 'primary' if d.day == sel }}" href="{{ url_for('case_screentime', cid=case.id, day=d.day) }}">{{ d.day[5:] }} · {{ d.m|num }}m</a>{% endfor %}</div></div>
+  <div class="card"><h2>By hour of day{{ ' · ' ~ sel if sel }} (minutes)</h2>{{ chart(hour_chart, 190) }}</div>
+</div>
+<div class="grid g2">
+  <div class="card"><h2>Top apps{{ ' · ' ~ sel if sel }}</h2>{{ chart(app_chart, 320) }}</div>
+  <div class="card">
+    <h2>All apps{{ ' · ' ~ sel if sel }}</h2>
+    <div class="table-wrap"><table><tr><th>App</th><th class="num">Screen min</th><th class="num">Background min</th><th class="num">Days</th></tr>
+    {% for a in apps %}<tr><td><a href="{{ url_for('case_app', cid=case.id, app_id=a.app) }}">{{ a.app }}</a><div class="muted small mono">{{ a.bundle }}</div></td><td class="num">{{ a.m|num }}</td><td class="num">{{ a.b|num }}</td><td class="num">{{ a.d }}</td></tr>
+    {% else %}<tr><td colspan="4" class="muted">No per-app screen time in this power log.</td></tr>{% endfor %}</table></div>
+  </div>
+</div>
+<div class="grid g2">
+  <div class="card">
+    <h2>Foreground sessions{{ ' · ' ~ sel if sel }}</h2>
+    <p class="muted small">Rebuilt from the app shown on screen and lock / unlock events ({{ screen.get('unlocked', 0) }} unlocks, {{ screen.get('locked', 0) }} locks).</p>
+    <div class="table-wrap"><table><tr><th>Start</th><th>App</th><th class="num">Duration</th></tr>
+    {% for f in fg %}<tr><td class="nowrap small">{{ f.start }}</td><td>{{ f.app }}</td><td class="num">{{ f.seconds|dur }}</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">No app-state transitions in this power log.</td></tr>{% endfor %}</table></div>
+  </div>
+  <div class="card">
+    <h2>Notifications per app</h2>
+    <div class="table-wrap"><table><tr><th>App</th><th class="num">Count</th><th>Range</th></tr>
+    {% for n in notif %}<tr><td>{{ n.app }}</td><td class="num">{{ n.count }}</td><td class="small nowrap">{{ n.first[:10] }} → {{ n.last[:10] }}</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">No notification records.</td></tr>{% endfor %}</table></div>
+  </div>
+</div>
+<div class="card">
+  <h2>App install / uninstall history ({{ installs|length }})</h2>
+  <p class="muted small">From <code>mobile_installation.log</code>. Shows apps that were removed, which a backup can't show.</p>
+  <div class="table-wrap"><table><tr><th>Time</th><th>Action</th><th>App</th><th>Bundle</th><th>Detail</th></tr>
+  {% for i in installs %}<tr><td class="nowrap small">{{ i.ts }}</td><td>{{ i.action }}</td><td>{{ i.app }}</td><td class="mono small">{{ i.bundle }}</td><td class="small">{{ i.detail }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No install log in this sysdiagnose.</td></tr>{% endfor %}</table></div>
+</div>
+{% if battery %}<p class="muted small">{{ battery|length }} battery samples recorded ({{ battery[0].ts[:16] }} → {{ battery[-1].ts[:16] }}); export them as CSV on the Report page.</p>{% endif %}
+{% endif %}
+{% endblock %}

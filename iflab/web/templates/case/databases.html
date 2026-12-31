@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, csrf, pager, star, empty with context %}
+{% block title %}Databases{% endblock %}
+{% block body %}{% call header("Databases", "Every database in the backup, from iOS and all apps. Open one to read any table, including apps without their own page.") %}{% endcall %}
+<div class="card"><form class="filters"><label for="dq" class="visually-hidden">Filter databases</label><input type="search" id="dq" name="q" value="{{ q }}" placeholder="App or path contains…"><button class="btn sm primary">Filter</button>{% if q %}<a class="btn sm" href="?">Clear</a>{% endif %}<span class="muted small">{{ '{:,}'.format(rows|length) }} databases</span></form>
+<div class="table-wrap"><table><thead><tr><th scope="col">Database</th><th scope="col">App</th><th scope="col" class="num">Tables</th><th scope="col" class="num">Records</th><th scope="col" class="num">Size</th><th scope="col">Changed</th></tr></thead><tbody>
+{% for r in rows %}<tr><td class="wrap"><a href="{{ url_for('case_view', cid=case.id, fid=r.file_id) }}">{{ r.path.rsplit('/', 1)[-1] }}</a><div class="muted small mono">{{ r.path }}</div></td><td class="small">{{ r.app }}</td><td class="num">{{ r.tables if r.tables is not none }}</td><td class="num">{{ '{:,}'.format(r.records) if r.records is not none else 'unreadable' }}</td><td class="num nowrap">{{ r.bytes|mb }}</td><td class="nowrap mono small">{{ r.modified[:16] }}</td></tr>
+{% else %}<tr><td colspan="6" class="muted">Nothing matches.</td></tr>{% endfor %}</tbody></table></div></div>{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, pager %}
+{% block title %}File browser{% endblock %}
+{% block body %}
+{% call header("File browser", "Every file in the backup - caches, thumbnails, databases, media, logs - with download.", case.meta.name) %}{% endcall %}
+{% if not has_files %}<div class="alert warn">The decrypted backup was deleted, so files can be listed but not downloaded.</div>{% endif %}
+<div class="tiles">{% for c in cats %}<div class="tile"><a href="?category={{ c.category|urlencode }}"><div class="v">{{ '{:,}'.format(c.n) }}</div><div class="l">{{ c.category }} · {{ c.b|mb }}</div></a></div>{% endfor %}</div>
+<div class="card">
+  <form class="filters">
+    <select name="app"><option value="">All apps / domains</option>{% for a in apps %}<option {{ 'selected' if a == f.app }}>{{ a }}</option>{% endfor %}</select>
+    <select name="category"><option value="">All types</option>{% for c in cats %}<option {{ 'selected' if c.category == f.category }}>{{ c.category }}</option>{% endfor %}</select>
+    <input type="search" name="q" placeholder="Path contains…" value="{{ f.q }}">
+    <button class="btn sm primary">Filter</button><a class="btn sm" href="?">Reset</a>
+  </form>
+  <div class="table-wrap"><table><tr><th>Modified</th><th>App / domain</th><th>Path on phone</th><th>Type</th><th class="num">Size</th><th></th></tr>
+  {% for r in rows %}<tr><td class="mono nowrap small">{{ r.ts }}</td><td class="small">{{ r.app }}</td><td class="wrap small mono">{{ r.path }}</td><td class="small">{{ r.category }}</td><td class="num nowrap">{{ r.size|mb }}</td>
+    <td>{% if has_files %}<a class="btn sm" href="{{ url_for('case_view', cid=case.id, fid=r.file_id) }}">View</a> <a class="btn sm" href="{{ url_for('case_file', cid=case.id, file_id=r.file_id) }}">Download</a>{% endif %}</td></tr>{% endfor %}</table></div>
+  {{ pager(pg) }}
+  <p class="muted small">Downloaded files are raw evidence (SQLite databases, plists, images). Open databases with a viewer such as DB Browser for SQLite.</p>
+</div>
+{% endblock %}

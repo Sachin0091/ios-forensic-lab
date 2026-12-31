@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, csrf %}
+{% block title %}Import backup{% endblock %}
+{% block body %}
+{% call header("Import a backup or image", "Reads iPhone and iPad backups from iOS 4 to today, and full file system images made by other tools.") %}{% endcall %}
+{% if error %}<div class="alert err">{{ error }}</div>{% endif %}
+<form method="post" class="card stack narrow" autocomplete="off">
+  {{ csrf() }}
+  <label for="f-path">Backup folder or image file</label>
+  <div class="path-row"><input type="text" name="path" id="f-path" value="{{ form.path if form }}" placeholder="~/Library/Application Support/MobileSync/Backup/00008…" required><button type="button" class="btn" data-pick="any" data-pick-into="#f-path" hidden>Choose…</button></div>
+  <label for="i-name">Case name</label>
+  <input type="text" name="name" id="i-name" value="{{ form.name if form }}">
+  <label for="i-examiner">Examiner <span class="hint">(optional)</span></label>
+  <input type="text" name="examiner" id="i-examiner">
+  <label for="i-notes">Notes <span class="hint">(optional)</span></label>
+  <textarea name="notes" id="i-notes" rows="2"></textarea>
+  <label for="i-password">Backup password <span class="hint">(leave empty if the backup is not encrypted / already decrypted)</span></label>
+  <input type="password" class="pw" name="password" id="i-password">
+  <label class="check"><input type="checkbox" id="show-pw"> show</label>
+  <label for="i-timezone">Phone time zone <span class="hint">(optional, e.g. Europe/London - defaults to this computer's)</span></label>
+  <input type="text" name="timezone" id="i-timezone">
+  <label class="check"><input type="checkbox" name="update_iocs" checked> Download the latest spyware indicators</label>
+  <label class="check"><input type="checkbox" name="keychain" checked> Decrypt the keychain (saved Wi-Fi passwords, website / app accounts, tokens) - uses the backup password above</label>
+  <label class="check" style="margin-left:24px"><input type="checkbox" name="store_secrets"> Also store the secret values themselves (passwords, tokens) in this case - otherwise only names, accounts and dates are kept</label>
+  <div style="margin-top:18px"><button class="btn primary" type="submit">Import &amp; analyse</button></div>
+</form>
+<div class="card narrow">
+  <h2>What you can import</h2>
+  <ul class="small">
+    <li><b>Backup folder</b> from Finder, iTunes or this app: any iOS version from 4 on, encrypted or not. It contains <code>Manifest.db</code>, or <code>Manifest.mbdb</code> on iOS 9 and earlier.</li>
+    <li><b>Full file system image</b> as <code>.zip</code>, <code>.tar</code>, <code>.tar.gz</code> or a folder, made with a checkm8 or agent tool. It holds more than a backup: mail, app storage and the phone activity log.</li>
+    <li>On this Mac, Finder keeps backups in <code>~/Library/Application Support/MobileSync/Backup</code>. The app needs Full Disk Access in System Settings, Privacy &amp; Security to read them.</li>
+    <li>On Windows: <code>%APPDATA%\Apple Computer\MobileSync\Backup</code></li>
+  </ul>
+  <p class="muted small">The source is only read. The app works on a hashed copy inside the case.</p>
+</div>
+{% endblock %}

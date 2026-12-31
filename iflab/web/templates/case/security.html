@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, sev %}
+{% block title %}Security & spyware{% endblock %}
+{% block body %}
+{% call header("Security & spyware", "Mobile Verification Toolkit scan + heuristic checks.", case.meta.name) %}{% endcall %}
+<div class="tiles">
+  <div class="tile"><div class="v">{{ scan.get('alerts', '—') }}</div><div class="l">indicator matches</div></div>
+  <div class="tile"><div class="v">{{ scan.get('indicators', '—') }}</div><div class="l">indicators checked</div></div>
+  <div class="tile"><div class="v">{{ scan.get('ioc_files', '—') }}</div><div class="l">indicator files</div></div>
+  <div class="tile"><div class="v small">{{ scan.get('mvt_version', '—') }}</div><div class="l">mvt version · {{ (scan.get('date') or '')[:16] }}</div></div>
+</div>
+<div class="card">
+  <h2>Spyware indicator matches</h2>
+  {% if alerts %}
+  <div class="alert err">mvt matched known malicious indicators. Preserve this case folder and consult an expert (Amnesty Security Lab, Access Now Digital Security Helpline). Turn on Lockdown Mode on the phone.</div>
+  <table><tr><th>Module</th><th>Indicator</th><th>Record</th></tr>
+  {% for a in alerts %}<tr><td>{{ a.module }}</td><td class="mono">{{ a.ioc }}</td><td class="wrap mono small">{{ a.detail }}</td></tr>{% endfor %}</table>
+  {% else %}
+  <div class="alert ok">No matches. This does not prove a device is clean (new spyware may not be in public indicators), but nothing known was found.</div>
+  {% endif %}
+</div>
+<div class="card">
+  <h2>All findings</h2>
+  {% for f in findings %}<div class="finding"><div>{{ sev(f.severity) }}</div><div><div class="t">{{ f.title }}</div><div class="d">{{ f.detail }}</div><div class="muted small">module: {{ f.module }}</div></div></div>{% endfor %}
+</div>
+<div class="card">
+  <h2>Sysdiagnose: shutdown.log (iShutdown check)</h2>
+  {% if sd.get('archive') %}
+  <p class="muted small">Every reboot, iOS logs processes that were still running and delayed the shutdown. Malware that runs persistently from an unusual path (for example <code>/private/var/db/</code> or <code>/private/var/tmp/</code>) has been caught this way. Archive: <span class="mono">{{ sd.archive }}</span> · {{ sd.get('reboots_logged', 0) }} reboots logged.</p>
+  <div class="table-wrap"><table><tr><th>Process path</th><th class="num">Reboots</th><th>Days</th><th>Verdict</th></tr>
+  {% for r in shutdown %}<tr><td class="mono small wrap">{{ r.path }}</td><td class="num">{{ r.n }}</td><td class="small nowrap">{{ r.a }} → {{ r.b }}</td>
+    <td>{% if r.flag == 2 %}{{ sev('critical') }} suspicious folder{% elif r.flag == 1 %}{{ sev('warning') }} unusual path{% else %}<span class="muted small">system / app</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="4" class="muted">No processes delayed a reboot in this log.</td></tr>{% endfor %}</table></div>
+  {% if odd_procs %}<h3>Running processes from unusual paths (ps.txt)</h3>
+  <table><tr><th>PID</th><th>User</th><th>Command</th></tr>{% for p in odd_procs %}<tr><td>{{ p.pid }}</td><td>{{ p.user }}</td><td class="mono small wrap">{{ p.command }}</td></tr>{% endfor %}</table>{% endif %}
+  {% else %}
+  <p class="muted small">No sysdiagnose in this case. Collect one from <a href="{{ url_for('case_manage', cid=case.id) }}">Manage case</a> to check shutdown.log for persistent spyware.</p>
+  {% endif %}
+</div>
+<div class="card">
+  <h2>Raw mvt results</h2>
+  <p class="muted small">Each module's JSON output, as produced by <code>mvt-ios check-backup</code>.</p>
+  <div class="row">{% for n in mvt_files %}<a class="btn sm" href="{{ url_for('case_mvt_file', cid=case.id, name=n) }}" target="_blank">{{ n }}</a>{% endfor %}
+  <a class="btn sm" href="{{ url_for('case_mvt_file', cid=case.id, name='command.log') }}" target="_blank">command.log</a></div>
+</div>
+{% endblock %}

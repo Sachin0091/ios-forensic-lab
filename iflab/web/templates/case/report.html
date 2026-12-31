@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, csrf %}
+{% block title %}Report & export{% endblock %}
+{% block body %}
+{% call header("Report & export", "A single-file HTML report, a PDF case report, and CSV exports of every table.", case.meta.name) %}{% endcall %}
+<div class="card"><h2>Everything in one file</h2><p>A ZIP with a CSV for every artifact, sorted by category, the reports, the hash lists and the chain of custody. SHA256SUMS.txt inside lets anyone check it.</p>
+  <form method="post" action="{{ url_for('case_export_all', cid=case.id) }}">{{ csrf() }}<button class="btn primary">Make export</button></form>
+  {% if exports %}<div class="table-wrap" style="margin-top:14px"><table><thead><tr><th scope="col">Export</th><th scope="col" class="num">Size</th><th scope="col">SHA-256</th></tr></thead><tbody>{% for e in exports %}<tr><td><a href="{{ url_for('case_export_file', cid=case.id, name=e.name) }}">{{ e.name }}</a></td><td class="num nowrap">{{ e.bytes|mb }}</td><td class="mono small wrap">{{ e.sha256 }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</div>
+<div class="grid g2">
+  <div class="card">
+    <h2>PDF case report</h2>
+    <p>Case details, evidence hashes, chain of custody, findings, top contacts, your tagged items and the app list. Its SHA-256 is written to the custody log each time it's built.</p>
+    <div class="row"><a class="btn primary" href="{{ url_for('case_report_pdf', cid=case.id) }}" target="_blank">Open PDF</a>
+    <form method="post" action="{{ url_for('case_report_pdf_build', cid=case.id) }}">{{ csrf() }}<input type="hidden" name="download" value="1"><button class="btn">Rebuild &amp; download</button></form></div>
+    <p class="muted small">Uses standard PDF fonts: non-Latin text (e.g. Devanagari names) shows as “?”. The HTML report keeps every character - print it to PDF from the browser if you need that.</p>
+  </div>
+  <div class="card">
+    <h2>Bookmarks</h2>
+    <p>Everything you starred, with tags and notes.</p>
+    <div class="row"><a class="btn" href="{{ url_for('case_bookmarks', cid=case.id) }}">Open bookmarks</a><a class="btn" href="{{ url_for('case_bookmarks_csv', cid=case.id) }}">Export bookmarks.csv</a></div>
+  </div>
+  <div class="card">
+    <h2>HTML report</h2>
+    {% if has_report %}
+    <p>Standalone file - open in any browser, print to PDF, or attach to a case file.</p>
+    <div class="row"><a class="btn primary" href="{{ url_for('case_report_file', cid=case.id) }}" target="_blank">Open report</a>
+    <a class="btn" href="{{ url_for('case_report_file', cid=case.id, download=1) }}">Download</a></div>
+    {% else %}<p class="muted">No report yet - run the analysis from Manage case.</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>CSV exports</h2>
+    <div class="row">{% for t in tables %}<a class="btn sm" href="{{ url_for('case_export', cid=case.id, table=t) }}">{{ t }}.csv</a>{% endfor %}</div>
+    <p class="muted small">Open in Excel, Numbers, LibreOffice or Timeline Explorer.</p>
+  </div>
+</div>
+{% endblock %}

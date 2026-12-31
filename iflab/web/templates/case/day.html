@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, chart, pager %}
+{% block title %}{{ day }}{% endblock %}
+{% block body %}
+{% call header(day, "Everything recorded on this day (phone's local time).", case.meta.name ~ ' › Daily timeline') %}
+{% if prev %}<a class="btn sm" href="{{ url_for('case_day', cid=case.id, day=prev) }}">← {{ prev }}</a>{% endif %}
+{% if nxt %}<a class="btn sm" href="{{ url_for('case_day', cid=case.id, day=nxt) }}">{{ nxt }} →</a>{% endif %}
+{% endcall %}
+{% if d %}
+<div class="tiles">
+  <div class="tile"><div class="v">{{ d.calls }}</div><div class="l">calls · {{ d.talk_min|num }} min</div></div>
+  <div class="tile"><div class="v">{{ d.sms }}</div><div class="l">SMS / iMessages</div></div>
+  <div class="tile"><div class="v">{{ d.comm_in }} / {{ d.comm_out }}</div><div class="l">app messages in / out</div></div>
+  <div class="tile"><div class="v">{{ d.session_opens }}</div><div class="l">measured app opens · {{ d.session_min|num }} min</div></div>
+  <div class="tile"><div class="v">{{ '{:,}'.format(d.steps or 0) }}</div><div class="l">steps · {{ d.km|num(1) }} km</div></div>
+  <div class="tile"><div class="v">{{ d.apps_active }}</div><div class="l">apps with activity</div></div>
+</div>
+{% endif %}
+{% if day_routes %}
+<div class="alert info">GPS route recorded this day:
+  {% for r in day_routes %}<a href="{{ url_for('case_map', cid=case.id, route=r.id) }}">{{ r.activity }} at {{ r.start[11:16] }} ({{ r.km }} km)</a>{{ ', ' if not loop.last }}{% endfor %}</div>
+{% endif %}
+<div class="grid g2">
+  <div class="card"><h2>Activity by hour <span class="muted small">(excluding file changes)</span></h2>{{ chart(hour_chart, 170) }}</div>
+  <div class="card">
+    <h2>Apps used this day</h2>
+    <div class="table-wrap"><table>
+      <tr><th>App</th><th class="num">Opens</th><th class="num">Min</th><th class="num">Msgs/calls</th><th class="num">Files</th><th class="num">Net MB</th></tr>
+      {% for a in apps %}<tr><td><a href="{{ url_for('case_app', cid=case.id, app_id=a.app) }}">{{ a.app }}</a></td><td class="num">{{ a.opens or '' }}</td><td class="num">{{ a.session_min|num if a.session_min else '' }}</td><td class="num">{{ a.interactions or '' }}</td><td class="num">{{ a.files or '' }}</td><td class="num">{{ a.net_mb|num(1) if a.net_mb else '' }}</td></tr>{% else %}<tr><td colspan="6" class="muted">No app activity.</td></tr>{% endfor %}
+    </table></div>
+  </div>
+</div>
+<div class="card">
+  <form class="filters"><span class="muted">Source:</span>
+    <select name="source" data-autosubmit><option value="">All</option>{% for s in sources %}<option {{ 'selected' if s == source }}>{{ s }}</option>{% endfor %}</select>
+  </form>
+  <div class="table-wrap"><table>
+    <tr><th>Time</th><th>Source</th><th>App</th><th>Event</th><th>Detail</th></tr>
+    {% for e in events %}<tr><td class="nowrap mono">{{ e.ts[11:] }}</td><td class="small">{{ e.source }}</td><td>{{ e.app }}</td><td class="small">{{ e.event }}</td><td class="wrap small">{{ e.detail }}</td></tr>{% endfor %}
+  </table></div>
+  {{ pager(pg) }}
+</div>
+{% endblock %}

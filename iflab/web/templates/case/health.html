@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, chart %}
+{% block title %}Movement & health{% endblock %}
+{% block body %}
+{% call header("Movement & health", "How far the phone (and its owner) travelled, from the Health database.", case.meta.name) %}
+<a class="btn sm" href="{{ url_for('case_export', cid=case.id, table='health_daily') }}">Export CSV</a>
+{% endcall %}
+{% if not tot.days %}
+<div class="alert warn">No Health data in this backup. Health is only included in <b>encrypted</b> backups.</div>
+{% else %}
+<div class="tiles">
+  <div class="tile"><div class="v">{{ tot.km|num }}</div><div class="l">km walked / run</div></div>
+  <div class="tile"><div class="v">{{ tot.cyc|num }}</div><div class="l">km cycled</div></div>
+  <div class="tile"><div class="v">{{ tot.steps|num }}</div><div class="l">steps</div></div>
+  <div class="tile"><div class="v">{{ (tot.steps / tot.days)|num }}</div><div class="l">avg steps / day</div></div>
+  <div class="tile"><div class="v">{{ tot.fl|num }}</div><div class="l">floors climbed</div></div>
+  <div class="tile"><div class="v small">{{ best.day }}</div><div class="l">busiest day · {{ best.steps|num }} steps</div></div>
+</div>
+<div class="grid g2">
+  <div class="card"><h2>Distance per month (km) · last 24 months</h2>{{ chart(month_chart, 180) }}</div>
+  <div class="card"><h2>Steps per day · last 60 days</h2>{{ chart(day_chart, 180) }}</div>
+</div>
+<div class="grid g2">
+  <div class="card"><h2>By month</h2><div class="table-wrap" style="max-height:420px;overflow-y:auto"><table><tr><th>Month</th><th class="num">Steps</th><th class="num">km</th></tr>
+    {% for m in months %}<tr><td>{{ m.mo }}</td><td class="num">{{ m.s|num }}</td><td class="num">{{ m.km|num(1) }}</td></tr>{% endfor %}</table></div></div>
+  <div class="card">
+    <h2>Recorded data types</h2>
+    <table><tr><th>Type</th><th class="num">Samples</th><th>Range</th></tr>{% for t in types %}<tr><td>{{ t.name }}</td><td class="num">{{ '{:,}'.format(t.samples) }}</td><td class="small nowrap">{{ t.first }} → {{ t.last }}</td></tr>{% endfor %}</table>
+    <h3>Sources</h3><p>{% for s in sources %}{{ s.name }}{{ ', ' if not loop.last }}{% endfor %}</p>
+    <p class="muted small">Range {{ tot.a }} → {{ tot.b }}. iOS never stores raw gyroscope/accelerometer readings, only these derived metrics. iPhone and Apple Watch samples can overlap.</p>
+  </div>
+</div>
+<div class="card">
+  <h2>Workouts ({{ workouts|length }})</h2>
+  <div class="table-wrap"><table><tr><th>Start</th><th>Activity</th><th class="num">Minutes</th><th class="num">km</th><th>GPS route</th></tr>
+  {% for w in workouts %}<tr><td class="mono nowrap"><a href="{{ url_for('case_day', cid=case.id, day=w.day) }}">{{ w.start }}</a></td><td>{{ w.activity }}</td><td class="num">{{ w.minutes }}</td><td class="num">{{ w.km }}</td>
+    <td>{% if w.route_id is not none %}<a href="{{ url_for('case_map', cid=case.id, route=w.route_id) }}">Show on map</a>{% endif %}</td></tr>{% else %}<tr><td colspan="5" class="muted">No workouts recorded.</td></tr>{% endfor %}</table></div>
+</div>
+{% endif %}
+{% endblock %}

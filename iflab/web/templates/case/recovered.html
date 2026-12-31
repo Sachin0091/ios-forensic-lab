@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, pager, star with context %}
+{% block title %}Deleted data{% endblock %}
+{% block body %}
+{% call header("Deleted data (SQLite carving)", "Text recovered from free pages, free blocks and unallocated space inside the phone's databases.", case.meta.name) %}
+<a class="btn sm" href="{{ url_for('case_export', cid=case.id, table='recovered') }}">Export CSV</a>{% endcall %}
+<div class="alert info small">When an app deletes a row, SQLite often leaves the bytes behind until the space is reused. These are <b>leads, not proof</b>: a carved string can also be an older copy of a row that still exists. Check each one against the live data before relying on it.</div>
+{% if rk.carved_bytes %}{% set pct = (rk.nonzero_bytes|int) * 100 / (rk.carved_bytes|int or 1) %}
+<div class="tiles">
+  <div class="tile"><div class="v">{{ rk.databases }}</div><div class="l">databases examined</div></div>
+  <div class="tile"><div class="v">{{ (rk.carved_bytes|int)|mb }}</div><div class="l">free / unallocated space carved</div></div>
+  <div class="tile"><div class="v">{{ '%.2f'|format(pct) }}%</div><div class="l">of it still holds data (rest is zero-filled)</div></div>
+  <div class="tile"><div class="v">{{ rk.strings }}</div><div class="l">strings recovered</div></div>
+</div>
+{% if pct < 1 %}<div class="alert small">Almost all free space is zero-filled. iOS uses SQLite secure-delete for most of its databases, and backups are written from consolidated copies, so little deleted content survives in a backup. A full-file-system extraction (not possible for free on current iPhones) would be needed for more.</div>{% endif %}
+{% endif %}
+<div class="card"><h2>Databases carved ({{ dbs|length }})</h2>
+  <div class="table-wrap" style="max-height:300px"><table><tr><th>Database</th><th>Path</th><th class="num">Size</th><th class="num">Free pages</th><th class="num">Bytes carved</th><th class="num">Strings</th><th>WAL</th></tr>
+  {% for d in dbs %}<tr><td><a href="?db={{ d.path|urlencode }}">{{ d.label }}</a></td><td class="mono small wrap">{{ d.path }}</td><td class="num">{{ d.bytes|mb }}</td><td class="num">{{ d.free_pages }}</td><td class="num">{{ d.carved_bytes|mb }}</td><td class="num">{{ d.strings }}</td><td>{{ 'yes' if d.wal }}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">Nothing carved.</td></tr>{% endfor %}</table></div></div>
+<form class="card row" method="get">
+  <input type="hidden" name="db" value="{{ f.db }}">
+  <select name="kind"><option value="">All kinds</option>{% for k in kinds %}<option value="{{ k.kind }}" {{ 'selected' if f.kind == k.kind }}>{{ k.kind }} ({{ k.n }})</option>{% endfor %}</select>
+  <select name="region"><option value="">Any region</option>{% for r in ['free page', 'freeblock', 'unallocated', 'wal frame'] %}<option {{ 'selected' if f.region == r }}>{{ r }}</option>{% endfor %}</select>
+  <input type="search" name="q" value="{{ f.q }}" placeholder="text contains">
+  <button class="btn primary">Filter</button>{% if f.values()|select|list %}<a class="btn" href="{{ url_for('case_recovered', cid=case.id) }}">Reset</a>{% endif %}
+  {% if f.db %}<span class="small">Database: <span class="mono">{{ f.db }}</span></span>{% endif %}
+</form>
+<div class="card">
+  <div class="table-wrap"><table><tr><th>Database</th><th>Where</th><th>Kind</th><th>Recovered text</th><th></th></tr>
+  {% for r in rows %}<tr><td class="small">{{ r.label }}</td><td class="small nowrap">{{ r.region }} · page {{ r.page }} @{{ r.offset }}</td><td class="small">{{ r.kind }}</td><td class="wrap">{{ r.text }}</td>
+    <td>{{ star(case, 'recovered', r.path ~ '|' ~ r.page ~ '|' ~ r.text[:60], 'Carved from ' ~ r.label ~ ': ' ~ r.text[:150], '', url_for('case_recovered', cid=case.id, q=r.text[:40])) }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No recovered text.</td></tr>{% endfor %}</table></div>
+  {{ pager(pg) }}
+</div>
+{% endblock %}

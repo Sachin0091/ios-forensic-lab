@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, csrf %}
+{% block title %}New acquisition{% endblock %}
+{% block body %}
+{% call header("New acquisition", "Backs up the phone, decrypts the copy, checks it for spyware and builds the report.") %}{% endcall %}
+{% if error %}<div class="alert err" role="alert">{{ error }}</div>{% endif %}
+<div id="device-list" hidden></div>
+<form method="post" class="card stack narrow" autocomplete="off" id="acquire-form">
+  {{ csrf() }}
+  <label for="udid-select">Phone</label>
+  <select name="udid" id="udid-select" data-selected="{{ udid }}" required><option value="">Looking for a phone…</option></select>
+  <p class="hint" id="udid-hint">Not listed? Connect it with a cable, unlock it and tap Trust. <a href="{{ url_for('devices_page') }}">Open Devices</a></p>
+
+  <label for="f-name">Case name</label>
+  <input type="text" id="f-name" name="name" required maxlength="80">
+
+  <label for="f-pw">Backup password</label>
+  <input type="password" class="pw" id="f-pw" name="password" required aria-describedby="pw-hint">
+  <p class="hint" id="pw-hint">The password already set for this phone's encrypted backups. It is never saved.</p>
+  <div id="pw2-wrap" hidden>
+    <label for="f-pw2">Repeat the new password</label>
+    <input type="password" class="pw" id="f-pw2" name="password2">
+  </div>
+  <label class="check"><input type="checkbox" id="show-pw"> Show password</label>
+
+  <label class="check" id="incr-wrap" hidden><input type="checkbox" name="incremental"> <span>Copy only what changed since <b id="incr-name"></b>. Starts from a clone of that backup, so it is much faster. Leave it off if you need an independent full backup.</span></label>
+
+  <details class="more">
+    <summary>More options</summary>
+    <label for="f-examiner">Examiner</label><input type="text" id="f-examiner" name="examiner">
+    <label for="f-notes">Notes</label><textarea id="f-notes" name="notes" rows="2"></textarea>
+    <label class="check"><input type="checkbox" name="crashlogs" checked> Copy crash and diagnostic logs</label>
+    <label class="check"><input type="checkbox" name="update_iocs" checked> Download the latest spyware indicators</label>
+    <label class="check"><input type="checkbox" name="keychain" checked> Decrypt the keychain</label>
+    <label class="check sub-check"><input type="checkbox" name="store_secrets"> Save passwords and tokens in the case too, not just account names</label>
+    <label class="check"><input type="checkbox" name="sysdiagnose"> <span>Collect a sysdiagnose for screen time and the power log. When asked, press Volume Up, Volume Down and the side button together for one second. Takes 5 to 10 minutes.</span></label>
+  </details>
+
+  <div class="form-foot"><button class="btn primary lg" type="submit">Start acquisition</button>
+    <span class="hint">Only examine devices you own or are authorized to examine.</span></div>
+</form>
+{% endblock %}

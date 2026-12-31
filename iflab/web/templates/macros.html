@@ -1,0 +1,51 @@
+{% macro chart(c, height=190) -%}
+{% set d = dict(c, height=height) %}
+<div class="chart" data-chart='{{ d|tojson }}'></div>
+{%- endmacro %}
+
+{% macro pager(pg) -%}
+<div class="pager">
+  {% set args = request.args.to_dict() %}
+  {% if pg.page > 1 %}{% set _ = args.update({'page': pg.page - 1}) %}<a class="btn sm" href="?{{ args|urlencode }}">← Prev</a>{% endif %}
+  <span class="muted">Page {{ pg.page }} of {{ pg.pages }} · {{ '{:,}'.format(pg.total) }} rows</span>
+  {% if pg.page < pg.pages %}{% set _ = args.update({'page': pg.page + 1}) %}<a class="btn sm" href="?{{ args|urlencode }}">Next →</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro sev(s) -%}<span class="badge sev-{{ s }}">{{ s }}</span>{%- endmacro %}
+
+{% macro header(title, subtitle='', crumb='') -%}
+<div class="page-head"><div class="page-head-text">
+  <h1>{{ title }}</h1>{% if subtitle %}<div class="sub">{{ subtitle }}</div>{% endif %}
+</div>{% if caller %}<div class="page-actions">{{ caller() }}</div>{% endif %}</div>
+{%- endmacro %}
+
+{% macro empty(title, text='') -%}
+<div class="empty"><div class="empty-title">{{ title }}</div>{% if text %}<div class="muted">{{ text }}</div>{% endif %}</div>
+{%- endmacro %}
+
+{% macro csrf() -%}<input type="hidden" name="_csrf" value="{{ csrf_token() }}">{%- endmacro %}
+
+{% macro star(case, kind, ref, title='', ts='', link='') -%}
+{%- set on = marked(case, kind, ref) -%}
+<form method="post" action="{{ url_for('case_bookmark', cid=case.id) }}" class="star-form">{{ csrf() }}
+<input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="ref" value="{{ ref }}">
+<input type="hidden" name="title" value="{{ title }}"><input type="hidden" name="ts" value="{{ ts }}">
+<input type="hidden" name="link" value="{{ link }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+<button class="star {{ 'on' if on }}" title="{{ 'Remove bookmark' if on else 'Bookmark this item' }}" aria-label="Bookmark{{ ': ' ~ title[:80] if title }}" aria-pressed="{{ 'true' if on else 'false' }}"><span aria-hidden="true">{{ '★' if on else '☆' }}</span></button></form>
+{%- endmacro %}
+
+{% set ICONS = {
+  'dashboard': 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  'devices_page': 'M8 3h8a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 16 21H8a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 8 3zM11 18h2',
+  'acquire': 'M12 4v10M8 10l4 4 4-4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2',
+  'import_page': 'M4 12h11M11 8l4 4-4 4M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4',
+  'case_overview': 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
+  'case_security': 'M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.500-7-10V6zM9 12l2 2 4-4',
+  'case_artifacts': 'M4 6h16M4 12h16M4 18h16M9 6v12',
+  'case_search': 'M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15.500 15.500L20 20',
+  'case_bookmarks': 'M7 4h10v16l-5-4-5 4z'
+} %}
+{% macro icon(name) -%}
+<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="{{ ICONS[name] }}"/></svg>
+{%- endmacro %}

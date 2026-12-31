@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Forensic report - {{ case.meta.name }}</title>
+<style>
+  :root { --ink: #1f1d1a; --muted: #57534d; --line: #e6e3dc; --navy: #1e3a8a; --paper: #ffffff; --tint: #f8f7f4; }
+  body { font: 14px/1.6 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; max-width: 1000px; margin: 48px auto;
+         padding: 0 32px; color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; }
+  h1, h2 { font-family: "Iowan Old Style", "Charter", "Palatino Linotype", Palatino, Georgia, serif; font-weight: 600; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 20px; margin: 40px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); color: var(--navy); }
+  h3 { font-size: 14px; margin: 22px 0 6px; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; }
+  th, td { border-bottom: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .07em; font-weight: 650; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; } .muted { color: var(--muted); } .small { font-size: 12px; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: var(--tint); padding: 0 4px; border-radius: 4px; }
+  .b { display: inline-block; padding: 1px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 650; border: 1px solid transparent; }
+  .critical { background: #fcecea; color: #b42318; } .warning { background: #fdf4dd; color: #8a5a00; }
+  .good { background: #ecf6ee; color: #166534; } .info { background: #eef1fa; color: #1e40af; }
+  .kv td:first-child { color: var(--muted); width: 34%; }
+  .box { background: var(--tint); border: 1px solid var(--line); padding: 12px 16px; border-radius: 10px; }
+  .masthead { border-bottom: 2px solid var(--navy); padding-bottom: 14px; margin-bottom: 8px; }
+  @media print { body { margin: 0; max-width: none; } h2 { page-break-after: avoid; } }
+</style></head><body>
+<div class="masthead"><h1>iOS forensic report - {{ case.meta.name }}</h1>
+<div class="muted">Generated {{ generated }} by {{ APP_NAME }} {{ VERSION }} · Case {{ case.id }}{% if case.meta.examiner %} · Examiner: {{ case.meta.examiner }}{% endif %}</div></div>
+{% if case.meta.notes %}<p class="box">{{ case.meta.notes }}</p>{% endif %}
+
+<h2>1. Summary of findings</h2>
+<table>{% for f in findings %}<tr><td><span class="b {{ f.severity }}">{{ f.severity }}</span></td><td><b>{{ f.title }}</b><div class="muted small">{{ f.detail }}</div></td></tr>{% endfor %}</table>
+
+<h2>2. Device</h2>
+{% set d = kv.get('device', {}) %}{% set s = kv.get('setup', {}) %}{% set b = kv.get('backup', {}) %}
+<table class="kv">
+  <tr><td>Device name</td><td>{{ d.get('Device Name', case.meta.device_name) }}</td></tr>
+  <tr><td>Model / iOS</td><td>{{ d.get('Product Type', case.meta.product_type) }} · iOS {{ d.get('Product Version', case.meta.ios) }} ({{ d.get('Build Version', '') }})</td></tr>
+  <tr><td>Serial / UDID</td><td>{{ d.get('Serial Number', '') }} · {{ d.get('Target Identifier', case.meta.udid) }}</td></tr>
+  <tr><td>Backup date</td><td>{{ d.get('Last Backup Date', b.get('Status.plist:Date', '')) }}</td></tr>
+  <tr><td>First use (estimated)</td><td><b>{{ s.get('first_use_estimate', '?') }}</b></td></tr>
+  <tr><td>Restored from a backup</td><td>{{ s.get('restored_from_backup', '?') }}</td></tr>
+  <tr><td>Setup assistant last finished</td><td>{{ s.get('SetupLastExit', '') }}</td></tr>
+  <tr><td>Configuration profiles / MDM</td><td>{{ s.get('configuration_profiles', '0') }} / {{ s.get('supervised_or_mdm', '?') }}</td></tr>
+  <tr><td>Number of resets</td><td class="muted">{{ s.get('reset_counter', '') }}</td></tr>
+</table>
+
+<h2>3. Spyware scan</h2>
+{% set sc = kv.get('scan', {}) %}
+<p>mvt {{ sc.get('mvt_version', '') }} checked the backup against <b>{{ sc.get('indicators', '?') }}</b> indicators: <b>{{ sc.get('alerts', '0') }} match(es)</b>.</p>
+{% if alerts %}<table><tr><th>Module</th><th>Indicator</th></tr>{% for a in alerts %}<tr><td>{{ a.module }}</td><td>{{ a.ioc }}</td></tr>{% endfor %}</table>{% endif %}
+
+<h2>4. Installed apps ({{ apps|length }})</h2>
+<table><tr><th>App</th><th>First data on phone</th><th>How it arrived</th><th>Last activity</th><th>Source</th></tr>
+{% for a in apps %}<tr><td>{{ a.name }}<div class="muted small">{{ a.bundle }} {{ a.version }}</div></td><td>{{ (a.first_seen or '')[:10] }}</td><td class="small">{{ a.arrival }}</td><td>{{ (a.last_seen or '')[:10] }}</td><td class="small">{{ a.store }}</td></tr>{% endfor %}</table>
+
+<h2>5. Time spent in apps (measured sessions)</h2>
+<table><tr><th>App</th><th class="n">Opens</th><th class="n">Hours</th><th class="n">Days</th><th class="n">Min / day</th><th>Range</th></tr>
+{% for x in sessions %}<tr><td>{{ x.app }}</td><td class="n">{{ x.opens }}</td><td class="n">{{ x.hours|num(1) }}</td><td class="n">{{ x.days }}</td><td class="n">{{ (x.hours*60/x.days)|num }}</td><td>{{ x.a }} → {{ x.b }}</td></tr>{% else %}<tr><td colspan="6" class="muted">No app logs measurable sessions.</td></tr>{% endfor %}</table>
+<p class="muted small">Screen Time is not part of iOS backups; other apps' activity is in the daily timeline below.</p>
+
+<h2>6. Daily timeline (last 60 days)</h2>
+<table><tr><th>Day</th><th class="n">Calls</th><th class="n">Talk min</th><th class="n">SMS</th><th class="n">Msgs in/out</th><th class="n">App opens</th><th class="n">App min</th><th class="n">Steps</th><th class="n">km</th></tr>
+{% for x in daily %}<tr><td>{{ x.day }}</td><td class="n">{{ x.calls }}</td><td class="n">{{ x.talk_min|num }}</td><td class="n">{{ x.sms }}</td><td class="n">{{ x.comm_in }}/{{ x.comm_out }}</td><td class="n">{{ x.session_opens }}</td><td class="n">{{ x.session_min|num }}</td><td class="n">{{ x.steps|num }}</td><td class="n">{{ x.km|num(1) }}</td></tr>{% endfor %}</table>
+
+<h2>7. Communications</h2>
+<p>Calls: <b>{{ calls.n }}</b> ({{ (calls.h or 0)|num(1) }} h talk time, {{ calls.a }} → {{ calls.b }}). SMS/iMessage: <b>{{ msgs.n }}</b> in {{ msgs.chats }} conversations ({{ msgs.sent or 0 }} sent).</p>
+<table><tr><th>App</th><th class="n">Interactions</th><th class="n">Out</th><th class="n">In</th></tr>{% for x in inter %}<tr><td>{{ x.app }}</td><td class="n">{{ x.n }}</td><td class="n">{{ x.out }}</td><td class="n">{{ x.inc }}</td></tr>{% endfor %}</table>
+<h3>Message storage per app</h3>
+<table><tr><th>App</th><th>Status</th><th>Notes</th></tr>{% for x in stores %}<tr><td>{{ x.app }}</td><td>{{ x.status }}</td><td class="small">{{ x.note }}</td></tr>{% endfor %}</table>
+
+<h2>8. Movement (Health)</h2>
+{% if health.days %}<p><b>{{ health.km|num }} km</b> walked/run, <b>{{ health.cyc|num }} km</b> cycled, <b>{{ health.steps|num }}</b> steps, {{ health.fl|num }} floors - {{ health.a }} → {{ health.b }} ({{ health.days }} days).</p>{% else %}<p class="muted">No Health data in backup.</p>{% endif %}
+
+<h3>Workouts &amp; GPS routes</h3>
+<p>{{ workouts|length }} workouts, {{ routes|length }} with a GPS route{% if routes %} ({{ routes|sum(attribute='points') }} GPS points){% endif %}. Interactive map: <i>Map &amp; routes</i> page in the app; GPX export available there.</p>
+<table><tr><th>Start</th><th>Activity</th><th class="n">Minutes</th><th class="n">km</th><th>GPS route (lat / lon bounds)</th></tr>
+{% for w in workouts %}{% set r = routes|selectattr('id', 'equalto', w.route_id)|first %}<tr><td>{{ w.start }}</td><td>{{ w.activity }}</td><td class="n">{{ w.minutes }}</td><td class="n">{{ w.km }}</td>
+<td class="small">{% if r %}{{ r.points }} pts · {{ '%.4f'|format(r.min_lat) }}…{{ '%.4f'|format(r.max_lat) }}, {{ '%.4f'|format(r.min_lon) }}…{{ '%.4f'|format(r.max_lon) }}{% endif %}</td></tr>{% endfor %}</table>
+
+<h2>9. Data usage &amp; permissions</h2>
+<table><tr><th>App</th><th class="n">Mobile MB</th><th class="n">Wi-Fi MB</th></tr>{% for x in data %}<tr><td>{{ x.app }}</td><td class="n">{{ x.wwan_mb|num }}</td><td class="n">{{ x.wifi_mb|num }}</td></tr>{% endfor %}</table>
+<table><tr><th>Permission</th><th class="n">Apps</th><th>Allowed for</th></tr>{% for p in perms %}<tr><td>{{ p.service }}</td><td class="n">{{ p.n }}</td><td class="small">{{ p.apps }}</td></tr>{% endfor %}</table>
+
+<h2>10. Crash &amp; diagnostic logs</h2>
+<table><tr><th>Process</th><th>Kind</th><th class="n">Reports</th></tr>{% for x in crashes %}<tr><td>{{ x.process }}</td><td>{{ x.kind }}</td><td class="n">{{ x.n }}</td></tr>{% else %}<tr><td colspan="3" class="muted">None collected.</td></tr>{% endfor %}</table>
+
+<h2>11. Photos, contacts &amp; connections</h2>
+{% if photos.n %}<p><b>{{ photos.n }}</b> photos/videos ({{ photos.videos }} videos), <b>{{ photos.gps or 0 }}</b> with GPS, <b>{{ photos.trashed or 0 }}</b> in Recently Deleted - {{ photos.a }} → {{ photos.b }}.</p>{% endif %}
+<h3>People communicated with (top 25)</h3>
+<table><tr><th>Name</th><th class="n">Calls</th><th class="n">Call min</th><th class="n">SMS in/out</th><th class="n">App in/out</th><th>First → last</th></tr>
+{% for x in people %}<tr><td>{{ x.name }}{% if not x.is_contact %} <span class="small">(not in contacts)</span>{% endif %}</td><td class="n">{{ x.calls }}</td><td class="n">{{ x.call_min|num }}</td><td class="n">{{ x.sms_in }}/{{ x.sms_out }}</td><td class="n">{{ x.app_in }}/{{ x.app_out }}</td><td class="small">{{ (x.first or '')[:10] }} → {{ (x.last or '')[:10] }}</td></tr>{% endfor %}</table>
+<h3>Wi-Fi networks (latest 40)</h3>
+<table><tr><th>SSID</th><th>Status</th><th>Added</th><th>Last joined by user</th></tr>{% for w in wifi %}<tr><td>{{ w.ssid }}</td><td>{{ w.status }}</td><td>{{ w.added }}</td><td>{{ w.joined_user }}</td></tr>{% endfor %}</table>
+<h3>Bluetooth devices</h3>
+<table><tr><th>Name</th><th>Kind</th><th>Last seen</th><th>Last connected</th></tr>{% for b in bluetooth %}<tr><td>{{ b.name }}</td><td>{{ b.kind }}</td><td>{{ b.last_seen }}</td><td>{{ b.last_connected }}</td></tr>{% endfor %}</table>
+<h3>Accounts</h3>
+<table><tr><th>Type</th><th>User</th><th>Added</th></tr>{% for a in accounts %}<tr><td>{{ a.type }}</td><td>{{ a.username }}</td><td>{{ a.created }}</td></tr>{% endfor %}</table>
+{% if sd_apps %}<h3>Screen time (sysdiagnose power log)</h3>
+<table><tr><th>App</th><th class="n">Hours on screen</th></tr>{% for a in sd_apps %}<tr><td>{{ a.app }}</td><td class="n">{{ a.h|num(1) }}</td></tr>{% endfor %}</table>{% endif %}
+{% if recovered %}<h3>Deleted-data carving</h3>
+<table><tr><th>Database</th><th class="n">Free pages</th><th class="n">Bytes carved</th><th class="n">Strings recovered</th></tr>{% for r in recovered %}<tr><td>{{ r.label }}</td><td class="n">{{ r.free_pages }}</td><td class="n">{{ r.carved_bytes|num }}</td><td class="n">{{ r.strings }}</td></tr>{% endfor %}</table>{% endif %}
+
+{% if catalog %}<h2>Artifacts found</h2><p>{{ catalog|length }} kinds of data were read from the working copy. The full tables are in the app and its export.</p>
+<table><tr><th>Category</th><th>Artifact</th><th>Records</th><th>From</th><th>To</th></tr>{% for c, n, r, a, b in catalog %}<tr><td>{{ c }}</td><td>{{ n }}</td><td>{{ '{:,}'.format(r) }}</td><td>{{ a or '' }}</td><td>{{ b or '' }}</td></tr>{% endfor %}</table>{% endif %}
+<h2>12. Evidence integrity &amp; chain of custody</h2>
+{% if evidence.files %}<p>{{ '{:,}'.format(evidence.files) }} files ({{ (evidence.bytes / 1e9)|num(2) }} GB) hashed with SHA-256 at {{ evidence.hashed_at }}. Hash list SHA-256: <code>{{ evidence.hashes_csv_sha256 }}</code></p>{% else %}<p class="muted">Evidence not hashed.</p>{% endif %}
+{% if evidence.working_copy %}{% set w = evidence.working_copy %}<p>Working copy: {{ '{:,}'.format(w.files) }} files hashed with SHA-256 and MD5. List SHA-256: <code>{{ w.csv_sha256 }}</code>{% if w.phone_match + w.phone_differs %}. Checksums stored by the phone itself: {{ '{:,}'.format(w.phone_match) }} of {{ '{:,}'.format(w.phone_match + w.phone_differs) }} match{% endif %}.</p>{% endif %}
+<table><tr><th>Time</th><th>Action</th><th>Examiner</th><th>Detail</th></tr>{% for e in custody %}<tr><td class="small">{{ e.time }}</td><td>{{ e.action }}</td><td>{{ e.examiner }}</td><td class="small">{{ e.detail }}</td></tr>{% endfor %}</table>
+{% if bookmarks %}<h3>Tagged items ({{ bookmarks|length }})</h3>
+<table><tr><th>Tag</th><th>Type</th><th>Time</th><th>Item</th><th>Note</th></tr>{% for b in bookmarks %}<tr><td>{{ b.tag }}</td><td>{{ b.kind }}</td><td class="small">{{ b.ts }}</td><td>{{ b.title }}</td><td class="small">{{ b.note }}</td></tr>{% endfor %}</table>{% endif %}
+
+<h2>Method &amp; limitations</h2>
+<ul class="small">
+  <li>Acquisition: logical full backup over USB (libimobiledevice <code>idevicebackup2</code>), encrypted; crash logs via <code>idevicecrashreport -k</code> (left on device).</li>
+  <li>Decryption, parsing and IOC scan: Mobile Verification Toolkit (mvt). Analysis: {{ APP_NAME }} {{ VERSION }}.</li>
+  <li>Deleted data: recovered by carving SQLite free pages / free blocks / unallocated space - leads, not proof. Screen Time comes only from a sysdiagnose power log (recent days).</li>
+  <li>Not available from backups: KnowledgeC / Biome, unified logs, messages of apps that store them server-side or exclude them from backups. iOS keeps no reset counter.</li>
+  <li>Times are shown in the phone's time zone ({{ case.meta.timezone or 'this computer\'s time zone' }}).</li>
+</ul>
+</body></html>

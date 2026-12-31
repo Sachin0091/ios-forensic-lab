@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "macros.html" import header %}
+{% block title %}Installed apps{% endblock %}
+{% block body %}
+{% call header("Installed apps", "When each app arrived on this phone, when it was last active and where it came from.", case.meta.name) %}{% endcall %}
+<div class="card">
+  <div class="filters">
+    <span class="muted">Sort:</span>
+    {% for k, l in [('installed','Install date'),('last','Last activity'),('name','Name'),('size','Size')] %}
+    <a class="btn sm {{ 'primary' if sort == k }}" href="?sort={{ k }}">{{ l }}</a>{% endfor %}
+    <span class="spacer"></span><span class="muted small">Phone first used: <b>{{ first_use or '?' }}</b></span>
+  </div>
+  <div class="table-wrap"><table>
+    <tr><th>App</th><th>First data on this phone</th><th>How it arrived</th><th>Last activity</th><th>First downloaded (Apple ID)</th><th class="num">Files</th><th class="num">Size</th><th>Source</th></tr>
+    {% for a in apps %}
+    <tr>
+      <td><a href="{{ url_for('case_app', cid=case.id, app_id=a.bundle) }}"><b>{{ a.name }}</b></a><div class="muted small mono">{{ a.bundle }} · v{{ a.version }}</div></td>
+      <td class="nowrap">{{ a.first_seen or '—' }}</td>
+      <td class="small">{{ a.arrival }}</td>
+      <td class="nowrap">{{ a.last_seen or '—' }}</td>
+      <td class="nowrap">{{ a.purchased }}</td>
+      <td class="num">{{ a.files }}</td>
+      <td class="num nowrap">{{ a.bytes|mb }}</td>
+      <td class="small">{% if a.store != 'App Store' %}<span class="badge sev-warning">{{ a.store }}</span>{% else %}{{ a.store }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <p class="muted small">“First data on this phone” is the oldest file the app wrote, usually the install or first launch. Dates before the first-use day mean the data was restored from an older device.</p>
+</div>
+<div class="card">
+  <h2>All app &amp; system data containers</h2>
+  <div class="table-wrap"><table>
+    <tr><th>Container</th><th class="num">Files</th><th class="num">Size</th><th>First</th><th>Last</th><th>Breakdown</th></tr>
+    {% for d in domains %}
+    <tr><td class="mono small"><a href="{{ url_for('case_files', cid=case.id, app=d.app) }}">{{ d.app }}</a></td><td class="num">{{ d.files }}</td><td class="num nowrap">{{ d.bytes|mb }}</td>
+        <td class="nowrap small">{{ d.first }}</td><td class="nowrap small">{{ d.last }}</td>
+        <td class="small muted">{% for k, v in (d.cats|loads).items() %}{{ k }} {{ v }}{{ ', ' if not loop.last }}{% endfor %}</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+{% endblock %}

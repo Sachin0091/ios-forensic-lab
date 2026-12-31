@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, csrf, pager, star, empty with context %}
+{% block title %}All artifacts{% endblock %}
+{% block body %}{% call header("All artifacts") %}{% endcall %}
+<div class="card"><p>This case was analyzed by an earlier version of the app. Analyze it again to read every artifact. It works from the copy already in the case, so you don't need the phone or the password.</p>
+{% if case.decrypted_dir %}<form method="post" action="{{ url_for('case_reanalyze', cid=case.id) }}">{{ csrf() }}<button class="btn primary">Analyze again</button></form>
+{% else %}<p class="muted">The decrypted copy was deleted, so import the backup again.</p>{% endif %}</div>{% endblock %}

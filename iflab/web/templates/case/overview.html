@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, chart, sev %}
+{% block title %}{{ case.meta.name }}{% endblock %}
+{% block body %}
+{% call header(case.meta.name, (case.meta.device_name or 'Unknown device') ~ ((', iOS ' ~ case.meta.ios) if case.meta.ios else '')) %}
+<a class="btn" href="{{ url_for('case_report_file', cid=case.id) }}" target="_blank" rel="noopener">HTML report</a>
+<a class="btn" href="{{ url_for('case_report_pdf', cid=case.id) }}" target="_blank" rel="noopener">PDF report</a>
+<a class="btn primary" href="{{ url_for('case_security', cid=case.id) }}">Security &amp; spyware</a>
+{% endcall %}
+
+{% set alerts = scan.get('alerts', '0')|int %}
+{% if alerts %}
+<div class="alert err" role="alert"><b>{{ alerts }} spyware indicator match(es).</b> Preserve this case and review <a href="{{ url_for('case_security', cid=case.id) }}">Security &amp; spyware</a>.</div>
+{% endif %}
+
+<section class="card map3d" aria-labelledby="em-title">
+  <div class="card-head"><h2 id="em-title">Evidence map</h2><span class="spacer"></span><span class="muted small">Drag to turn. Click an item to open it.</span></div>
+  <div class="stage tall" data-scene="evidence" data-device="{{ case.meta.device_name or 'Phone' }}" data-ios="{{ ('iOS ' ~ case.meta.ios) if case.meta.ios }}" data-items='{{ nodes|tojson }}'></div>
+  <ul class="count-list">{% for n in nodes %}<li><a href="{{ n.href }}"><b>{{ '{:,}'.format(n.count) }}</b>{{ n.label }}</a></li>{% endfor %}</ul>
+</section>
+
+<div class="split">
+<div class="card">
+  <div class="card-head"><h2>Findings</h2><span class="spacer"></span><a class="btn sm" href="{{ url_for('case_security', cid=case.id) }}">Security &amp; spyware</a></div>
+  {% for f in findings %}
+  <div class="finding"><div>{{ sev(f.severity) }}</div><div><div class="t">{{ f.title }}</div><div class="d">{{ f.detail }}</div></div></div>
+  {% else %}<p class="muted">No findings.</p>{% endfor %}
+</div>
+<div class="card"><h2>Case facts</h2>
+    <table class="kv">
+      <tr><th scope="row">Device</th><td>{{ case.meta.device_name or '—' }}</td></tr>
+      <tr><th scope="row">Model · iOS</th><td>{{ case.meta.product_type or '—' }} · {{ case.meta.ios or '—' }}</td></tr>
+      <tr><th scope="row">Source</th><td>{{ 'USB acquisition' if case.meta.source == 'device' else 'Imported backup' }}</td></tr>
+    </table>
+    <table class="kv">
+      <tr><th scope="row">Examiner</th><td>{{ case.meta.examiner or '—' }}</td></tr>
+      <tr><th scope="row">Created</th><td class="mono small">{{ case.meta.created }}</td></tr>
+      <tr><th scope="row">Time zone</th><td>{{ case.meta.timezone or 'this computer' }}</td></tr>
+    </table>
+    <table class="kv">
+      <tr><th scope="row">Evidence hash</th><td>{% if ev %}<span class="dot good" aria-hidden="true"></span>{{ '{:,}'.format(ev.files) }} files hashed{% else %}<span class="dot warn" aria-hidden="true"></span><a href="{{ url_for('case_evidence', cid=case.id) }}">not hashed</a>{% endif %}</td></tr>
+      <tr><th scope="row">Spyware scan</th><td>{% if alerts %}<span class="dot crit" aria-hidden="true"></span>{{ alerts }} match(es){% elif scan %}<span class="dot good" aria-hidden="true"></span>no known indicators{% else %}<span class="dot idle" aria-hidden="true"></span>not run{% endif %}</td></tr>
+      <tr><th scope="row">Custody log</th><td><a href="{{ url_for('case_evidence', cid=case.id) }}">{{ custody_n }} entries</a></td></tr>
+    </table>
+</div>
+
+</div>
+
+<section class="card" aria-labelledby="al-title">
+  <div class="card-head"><h2 id="al-title">Activity by day and hour</h2><span class="spacer"></span><span class="muted small">Taller is busier. Click a bar to open that day.</span></div>
+  <div class="stage tall" data-scene="activity" data-src="{{ url_for('api_activity', cid=case.id) }}" data-day="{{ url_for('case_day', cid=case.id, day='DAY') }}"></div>
+</section>
+
+<div class="grid g2">
+  <div class="card"><h2>Most active apps, last 30 days</h2><p class="muted small">Activity score = files written + 3× messages/calls + 5× measured opens.</p>{{ chart(top_chart) }}</div>
+  <div class="card"><h2>Phone calls per day, last 30 days</h2>{{ chart(calls_chart, 260) }}</div>
+</div>
+{% endblock %}
+{% block scripts %}<script type="module" src="{{ asset('scenes.js') }}"></script>{% endblock %}

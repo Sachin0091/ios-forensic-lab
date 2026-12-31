@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, chart %}
+{% block title %}Daily timeline{% endblock %}
+{% block body %}
+{% call header("Daily timeline", "One row per day: what happened and which apps were used. Click a day for the hour-by-hour view.", case.meta.name) %}
+<a class="btn sm" href="?{{ '' if show_all else 'all=1' }}">{{ 'Since first use only' if show_all else 'Include days before first use' }}</a>
+<a class="btn sm" href="{{ url_for('case_export', cid=case.id, table='daily') }}">Export CSV</a>
+{% endcall %}
+<div class="grid g2">
+  <div class="card"><h2>Talk time per day (minutes)</h2>{{ chart(chart_calls, 170) }}</div>
+  <div class="card"><h2>Minutes in measured apps per day</h2><p class="muted small">Apps that log exact sessions (e.g. Facebook, Instagram).</p>{{ chart(chart_sessions, 150) }}</div>
+</div>
+<div class="card">
+  <div class="table-wrap"><table>
+    <tr><th>Day</th><th class="num">Calls</th><th class="num">Talk min</th><th class="num">SMS</th><th class="num">In / out</th><th class="num">App opens</th><th class="num">App min</th><th class="num">Web</th><th class="num">Steps</th><th class="num">km</th><th class="num">Crashes</th><th>Most active apps</th></tr>
+    {% for d in rows %}
+    <tr>
+      <td class="nowrap"><a href="{{ url_for('case_day', cid=case.id, day=d.day) }}"><b>{{ d.day }}</b></a></td>
+      <td class="num">{{ d.calls or '' }}</td><td class="num">{{ d.talk_min|num if d.talk_min else '' }}</td>
+      <td class="num">{{ d.sms or '' }}</td><td class="num nowrap">{{ (d.comm_in ~ ' / ' ~ d.comm_out) if d.comm_in or d.comm_out else '' }}</td>
+      <td class="num">{{ d.session_opens or '' }}</td><td class="num">{{ d.session_min|num if d.session_min else '' }}</td>
+      <td class="num">{{ d.web or '' }}</td>
+      <td class="num">{{ '{:,}'.format(d.steps) if d.steps else '' }}</td><td class="num">{{ d.km|num(1) if d.km else '' }}</td>
+      <td class="num">{{ d.crashes or '' }}</td>
+      <td class="small">{{ apps_by_day.get(d.day, [])|join(', ') }}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+</div>
+{% endblock %}

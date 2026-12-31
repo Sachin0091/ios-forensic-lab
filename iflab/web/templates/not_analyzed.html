@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "macros.html" import header %}
+{% block title %}{{ case.meta.name }}{% endblock %}
+{% block body %}
+{% call header(case.meta.name, "This case has not been analysed yet.") %}{% endcall %}
+<div class="card">
+  {% if jobs %}
+  <p>Jobs for this case:</p>
+  <ul>{% for j in jobs %}<li><a href="{{ url_for('job_page', job_id=j.id) }}">{{ j.title }}</a> - <span class="badge st-{{ j.state }}">{{ j.state }}</span></li>{% endfor %}</ul>
+  {% else %}
+  <p class="muted">No running job (jobs are not kept after the app restarts). Open <a href="{{ url_for('case_manage', cid=case.id) }}">Manage case</a> to re-run the analysis if a decrypted backup exists.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "macros.html" import header, chart, pager, star with context %}
+{% block title %}Photos & videos{% endblock %}
+{% block body %}
+{% call header("Photos & videos", "The Photos library: every item with capture time, GPS, source app and Recently Deleted state.", case.meta.name) %}
+<a class="btn sm" href="{{ url_for('case_map', cid=case.id) }}">Photos on map</a>
+<a class="btn sm" href="{{ url_for('case_export', cid=case.id, table='photos') }}">Export CSV</a>{% endcall %}
+<div class="tiles">
+  <div class="tile"><div class="v">{{ '{:,}'.format(stats.n or 0) }}</div><div class="l">items ({{ stats.photos or 0 }} photos · {{ stats.videos or 0 }} videos · {{ stats.shots or 0 }} screenshots)</div></div>
+  <div class="tile"><div class="v">{{ '{:,}'.format(stats.gps or 0) }}</div><div class="l">with GPS location</div></div>
+  <div class="tile"><div class="v">{{ stats.trashed or 0 }}</div><div class="l">in Recently Deleted</div></div>
+  <div class="tile"><div class="v">{{ stats.hidden or 0 }}</div><div class="l">hidden</div></div>
+  <div class="tile"><div class="v">{{ stats.missing or 0 }}</div><div class="l">original not in backup (iCloud-only)</div></div>
+</div>
+<div class="card"><h2>Items per month</h2>{{ chart(month_chart, 150) }}</div>
+<form class="card row" method="get">
+  <label for="pf-media" class="visually-hidden">Type</label><select id="pf-media" name="media"><option value="">All types</option>{% for m in ['photo', 'video', 'screenshot'] %}<option {{ 'selected' if f.media == m }}>{{ m }}</option>{% endfor %}</select>
+  <label for="pf-filter" class="visually-hidden">Show</label><select id="pf-filter" name="filter"><option value="">Any</option>{% for k, l in [('gps', 'with GPS'), ('deleted', 'Recently Deleted'), ('hidden', 'hidden'), ('favorite', 'favourites'), ('shared', 'shared'), ('missing', 'original missing')] %}<option value="{{ k }}" {{ 'selected' if f.filter == k }}>{{ l }}</option>{% endfor %}</select>
+  <label for="pf-source" class="visually-hidden">Source app</label><select id="pf-source" name="source"><option value="">Any source</option>{% for s in sources %}<option value="{{ s.source }}" {{ 'selected' if f.source == s.source }}>{{ s.source }} ({{ s.n }})</option>{% endfor %}</select>
+  <label for="pf-day" class="visually-hidden">Day (YYYY-MM-DD)</label><input type="text" id="pf-day" name="day" value="{{ f.day }}" placeholder="YYYY-MM-DD" size="11">
+  <label for="pf-q" class="visually-hidden">File name</label><input type="search" id="pf-q" name="q" value="{{ f.q }}" placeholder="file name">
+  <button class="btn primary">Filter</button>{% if f.values()|select|list %}<a class="btn" href="{{ url_for('case_photos', cid=case.id) }}">Reset</a>{% endif %}
+</form>
+{{ pager(pg) }}
+<div class="gallery">
+{% for p in rows %}
+  <div class="ph">
+    <a href="{{ url_for('case_photo', cid=case.id, pid=p.id) }}">{% if p.thumb_id %}<img loading="lazy" src="{{ url_for('photo_thumb', cid=case.id, pid=p.id) }}" alt="{{ p.media|capitalize }}, {{ p.ts[:16] or 'no date' }}{{ ', recently deleted' if p.trashed }}, {{ p.original_name or p.filename }}">{% else %}<div class="noimg">no thumbnail<span class="visually-hidden">: {{ p.media }}, {{ p.ts[:16] }}, {{ p.original_name or p.filename }}</span></div>{% endif %}</a>
+    <div class="badges">{% if p.media == 'video' %}<span>▶ {{ p.duration|dur }}</span>{% endif %}{% if p.lat is not none %}<span>GPS</span>{% endif %}{% if p.trashed %}<span>deleted</span>{% endif %}{% if p.hidden %}<span>hidden</span>{% endif %}</div>
+    <div class="cap">{{ star(case, 'photo', p.id, (p.original_name or p.filename) ~ ' (' ~ p.media ~ ')', p.ts, url_for('case_photo', cid=case.id, pid=p.id)) }} {{ p.ts[:16] }}</div>
+  </div>
+{% else %}<p class="muted">No photos match.</p>{% endfor %}
+</div>
+{{ pager(pg) }}
+{% endblock %}
